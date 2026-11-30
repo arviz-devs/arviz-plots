@@ -1204,6 +1204,62 @@ class TestPlots:  # pylint: disable=too-many-public-methods
         assert "figure" in pc.viz.data_vars
         assert "group" not in pc.viz["plot"].coords
         assert "group" in pc.viz["dist"].coords
+        assert set(pc.viz["legend"].data_vars) == {"group"}
+
+    def test_plot_prior_posterior_dict(self, datatree, backend):
+        models = {"m1": datatree, "m2": datatree}
+        pc = plot_prior_posterior(models, backend=backend)
+        assert "figure" in pc.viz.data_vars
+        assert "group" not in pc.viz["plot"].coords
+        assert "group" in pc.viz["dist"].coords
+        assert "model" in pc.viz["dist"].coords
+        assert set(pc.viz["legend"].data_vars) == {"group", "model"}
+
+    def test_plot_prior_posterior_model_legend(self, datatree, backend):
+        if backend == "none":
+            pytest.skip("Backend has no rendered legend")
+        pc = plot_prior_posterior(
+            {"m1": datatree, "m2": datatree}, var_names=["mu"], backend=backend
+        )
+        if backend == "matplotlib":
+            legend = pc.viz["legend"]["model"].item()
+            labels = [text.get_text() for text in legend.get_texts()]
+            colors = [handle.get_color() for handle in legend.legend_handles]
+        elif backend == "bokeh":
+            legend = pc.viz["legend"]["model"].item()
+            labels = [item.label.value for item in legend.items]
+            colors = [item.renderers[0].glyph.line_color for item in legend.items]
+        else:
+            figure = pc.get_viz("figure")
+            assert figure.layout.legend2.title.text == "model"
+            assert pc.viz["legend"]["model"].item() is figure.layout.legend2
+            entries = [
+                trace for trace in figure.data if trace.showlegend and trace.legend == "legend2"
+            ]
+            labels = [trace.name for trace in entries]
+            colors = [trace.line.color for trace in entries]
+        assert labels == ["m1", "m2"]
+        assert colors == [
+            pc.get_aes_kwargs(["color"], "mu", {"model": model})["color"] for model in ["m1", "m2"]
+        ]
+
+    @pytest.mark.parametrize("legend", [False, {"dim": "group"}])
+    def test_plot_prior_posterior_custom_legend(self, datatree, legend, backend):
+        pc = plot_prior_posterior(
+            {"m1": datatree, "m2": datatree}, backend=backend, visuals={"legend": legend}
+        )
+        if legend is False:
+            assert "legend" not in pc.viz.children
+        else:
+            assert set(pc.viz["legend"].data_vars) == {"group"}
+
+    def test_plot_prior_posterior_color_override(self, datatree, backend):
+        pc = plot_prior_posterior(
+            {"m1": datatree, "m2": datatree},
+            backend=backend,
+            aes={"color": ["group"], "linestyle": ["model"]},
+        )
+        assert set(pc.viz["legend"].data_vars) == {"group"}
 
     def test_plot_psense_dist(self, datatree, backend):
         pc = plot_psense_dist(datatree, backend=backend)

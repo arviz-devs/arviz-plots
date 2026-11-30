@@ -28,6 +28,19 @@ def figure():
     return make_figure()
 
 
+def test_legend_warns_about_external_legend(datatree):
+    from bokeh.models import Legend
+
+    from arviz_plots import plot_prior_posterior
+
+    pc = plot_prior_posterior(
+        datatree, var_names=["mu"], backend="bokeh", visuals={"legend": False}
+    )
+    pc.iget_target(0, -1).add_layout(Legend(), "right")
+    with pytest.warns(UserWarning, match="already contains a legend"):
+        pc.add_legend("group")
+
+
 def test_histogram2d(figure):
     x_edges = np.array([0, 1, 3])
     y_edges = np.array([-1, 0, 2, 5])

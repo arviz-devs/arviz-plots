@@ -53,6 +53,7 @@ def plot_prior_posterior(
             "title",
             "rug",
             "remove_axis",
+            "legend",
         ],
         Mapping[str, Any] | bool,
     ] = ...,

@@ -150,4 +150,4 @@ def legend(
         )
 
     figure.update_layout(showlegend=True, **kwargs)
-    return figure.layout.legend
+    return getattr(figure.layout, legend_id)
