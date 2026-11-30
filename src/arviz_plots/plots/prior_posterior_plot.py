@@ -51,6 +51,7 @@ def plot_prior_posterior(
             "title",
             "rug",
             "remove_axis",
+            "legend",
         ],
         Mapping[str, Any] | bool,
     ] = None,
@@ -92,7 +93,8 @@ def plot_prior_posterior(
     aes_by_visuals : mapping of {str : sequence of str}, optional
         Mapping of visuals to aesthetics that should use their mapping in `plot_collection`
         when plotted. The prior and posterior groups are combined creating a new
-        dimension "group". By default, there is an aesthetic mapping from group to color.
+        dimension "group". By default, group is mapped to color for single models.
+        For dictionaries of models, model is mapped to color and group to linestyle.
         Valid keys are the same as for `visuals`.
     visuals : mapping of {str : mapping or bool}, optional
         Valid keys are:
@@ -105,7 +107,10 @@ def plot_prior_posterior(
           * "dot" -> passed to :func:`~arviz_plots.visuals.scatter_xy`
 
         * title -> passed to :func:`~arviz_plots.visuals.labelled_title`
-        * legend -> passed to :class:`arviz_plots.PlotCollection.add_legend`
+        * legend -> passed to :meth:`arviz_plots.PlotCollection.add_legend`.
+          By default, separate legends are shown for group and model when model
+          is mapped to color. Set ``dim`` to select a single legend or use
+          ``False`` to disable legends.
 
     stats : mapping, optional
         Valid keys are:
@@ -136,7 +141,10 @@ def plot_prior_posterior(
     .. minigallery:: plot_prior_posterior
     """
     aes_by_visuals = validate_dict_argument(aes_by_visuals, (plot_dist, "aes_by_visuals"))
-    visuals = validate_dict_argument(visuals, (plot_dist, "visuals"))
+    dist_visuals = {} if visuals is None else dict(visuals)
+    legend_kwargs = get_visual_kwargs(dist_visuals, "legend")
+    dist_visuals.pop("legend", None)
+    dist_visuals = validate_dict_argument(dist_visuals, (plot_dist, "visuals"))
     stats = validate_dict_argument(stats, (plot_dist, "stats"))
 
     if backend is None:
@@ -238,13 +246,13 @@ def plot_prior_posterior(
             **pc_kwargs,
         )
 
-    visuals.setdefault("credible_interval", False)
-    visuals.setdefault("point_estimate", False)
-    visuals.setdefault("point_estimate_text", False)
+    dist_visuals.setdefault("credible_interval", False)
+    dist_visuals.setdefault("point_estimate", False)
+    dist_visuals.setdefault("point_estimate_text", False)
 
     if kind == "hist":
-        visuals.setdefault("dist", {})
-        visuals.setdefault("remove_axis", True)
+        dist_visuals.setdefault("dist", {})
+        dist_visuals.setdefault("remove_axis", True)
 
     plot_collection = plot_dist(
         distribution,
@@ -260,14 +268,18 @@ def plot_prior_posterior(
         backend=backend,
         labeller=labeller,
         aes_by_visuals=aes_by_visuals,
-        visuals=visuals,
+        visuals=dist_visuals,
         stats=stats,
         **pc_kwargs,
     )
 
-    legend_kwargs = get_visual_kwargs(visuals, "legend")
     if legend_kwargs is not False:
+        default_legend = "dim" not in legend_kwargs
         legend_kwargs.setdefault("dim", ["group"])
         plot_collection.add_legend(**legend_kwargs)
+        if default_legend and "color" in plot_collection.aes.children:
+            color_mapping = plot_collection.aes["color"].dataset
+            if set(color_mapping.dims) == {"model"} and "mapping" in color_mapping.data_vars:
+                plot_collection.add_legend(dim="model", aes="color")
 
     return plot_collection

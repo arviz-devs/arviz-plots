@@ -67,7 +67,12 @@ def legend(
         kwargs.setdefault("margin", -55)
 
     target_plot = plot_collection.iget_target(*legend_target)
-    if target_plot.legend:
+    known_legends = (
+        [value.item() for value in plot_collection.viz["legend"].dataset.data_vars.values()]
+        if "legend" in plot_collection.viz.children
+        else []
+    )
+    if any(not any(legend is known for known in known_legends) for legend in target_plot.legend):
         warnings.warn("This target plot already contains a legend")
     glyph_list = []
     if visual_type == "line":
