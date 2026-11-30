@@ -125,7 +125,6 @@ def multiple_lines(da, target, x_dim, xvalues=None, **kwargs):
         raise ValueError(f"overlay_dim '{x_dim}' not found in DataArray dims {da.dims}")
 
     if da.ndim == 1:
-        # a single line, e.g. a subset with only one sample
         da = da.expand_dims("__line__", axis=-1)
     elif da.ndim != 2:
         raise ValueError(f"DataArray must be 1D or 2D, but has dims: {da.dims}")
