@@ -1019,23 +1019,49 @@ class TestPlots:  # pylint: disable=too-many-public-methods
         assert pc.viz["xlabel"]["mu"].dims == ()
         assert pc.viz["xlabel"]["theta"].dims == ("hierarchy",)
 
+    @pytest.mark.parametrize("divergences", ["none", "one", "two", "all_but_one", "all"])
     @pytest.mark.parametrize("norm_method", (None, "normal", "minmax", "rank"))
-    def test_plot_parallel(self, datatree, norm_method, backend):
-        visuals = {"xticks": {"rotation": 30}}
+    def test_plot_parallel(self, datatree, norm_method, backend, divergences):
+        diverging = xr.zeros_like(datatree.sample_stats["diverging"], dtype=bool)
+        total = diverging.size
+        count = {
+            "none": 0,
+            "one": 1,
+            "two": 2,
+            "all_but_one": total - 1,
+            "all": total,
+        }[divergences]
+        diverging.values.flat[:count] = True
+
+        dt = datatree.copy()
+        dt["sample_stats"] = dt["sample_stats"].to_dataset().assign(diverging=diverging)
+
         pc = plot_parallel(
-            datatree,
+            dt,
             var_names=["theta", "tau", "mu"],
             norm_method=norm_method,
             label_type="vert",
-            visuals=visuals,
+            visuals={"xticks": {"rotation": 30}},
             backend=backend,
         )
+
         assert "figure" in pc.viz.data_vars
         assert "line" in pc.viz.children
         assert "diverging" in pc.viz["line"].dims
         assert "xticks" in pc.viz.children
         assert "diverging" not in pc.viz["xticks"].dims
         assert "labels" in pc.viz["xticks"].dims
+
+        expected_counts = {False: total - count, True: count}
+        assert set(pc.viz["line"].coords["diverging"].values.tolist()) == {
+            value for value, n in expected_counts.items() if n
+        }
+
+        if backend == "none":
+            for value, n in expected_counts.items():
+                if n:
+                    line = pc.get_viz("line", diverging=value)
+                    assert line["y"].shape == (len(line["x"]), n)
 
     @pytest.mark.parametrize("norm_method", (None, "normal", "minmax", "rank"))
     def test_plot_parallel_sample(self, datatree_sample, norm_method, backend):
