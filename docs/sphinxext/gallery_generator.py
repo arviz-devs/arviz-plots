@@ -4,6 +4,7 @@
 import json
 import os
 import re
+import warnings
 from collections import defaultdict
 from pathlib import Path
 
@@ -88,6 +89,22 @@ minigallery_in_example = """
 ```
 """
 
+low_ess_warning_functions = {
+    "plot_rank",
+    "plot_rank_dist",
+    "plot_trace",
+    "plot_trace_dist",
+    "combine_plots",
+}
+low_ess_warning_filter = """import warnings
+warnings.filterwarnings(
+    "ignore",
+    message="At least one parameter has an ESS below ",
+    category=UserWarning,
+    module=r"arviz_plots\\.plots\\.(rank_plot|trace_plot)",
+)
+"""
+
 
 def main(app):
     """Generate thumbnail images with matplotlib backend and put together the full gallery pages."""
@@ -143,6 +160,7 @@ def main(app):
                 match = api_regex.search(line)
                 if match is not None:
                     api_funs.append(match.groups()[0])
+            has_low_ess_warning = bool(low_ess_warning_functions.intersection(api_funs))
 
             if emph_lines:
                 backend_line_emphasis = f":emphasize-lines: {','.join(emph_lines)}"
@@ -174,7 +192,15 @@ def main(app):
             mpl_noshow_code = code_text.replace('backend="none"', 'backend="matplotlib"').replace(
                 "pc.show()", ""
             )
-            exec(compile(mpl_noshow_code, basename, "exec"))  # pylint: disable=exec-used
+            with warnings.catch_warnings():
+                if has_low_ess_warning:
+                    warnings.filterwarnings(
+                        "ignore",
+                        message="At least one parameter has an ESS below ",
+                        category=UserWarning,
+                        module=r"arviz_plots\.plots\.(rank_plot|trace_plot)",
+                    )
+                exec(compile(mpl_noshow_code, basename, "exec"))  # pylint: disable=exec-used
             fig = plt.gcf()
             fig.canvas.draw()
             fig.savefig(images_dir / f"{basename}.png", dpi=75)
@@ -183,6 +209,13 @@ def main(app):
             minigalleries = "\n".join(minigallery_in_example.format(fun=fun) for fun in api_funs)
 
             # pylint: disable=line-too-long
+            bokeh_code = code_text.replace('backend="none"', 'backend="bokeh"').replace(
+                "pc.show()", ""
+            )
+            plotly_code = code_text.replace('backend="none"', 'backend="plotly"')
+            if has_low_ess_warning:
+                bokeh_code = f"{low_ess_warning_filter}\n{bokeh_code}"
+                plotly_code = f"{low_ess_warning_filter}\n{plotly_code}"
             myst_text = f"""
             ({refname})=
             {head_text}
@@ -206,7 +239,7 @@ def main(app):
 
             from bokeh.plotting import show
 
-            {code_text.replace('backend="none"', 'backend="bokeh"').replace("pc.show()", "")}
+            {bokeh_code}
 
             # for some reason the bokeh plot extension needs explicit use of show
             show(pc.viz["figure"].item() if pc.viz["figure"].item() is not None else pc.viz["plot"].item())
@@ -221,7 +254,7 @@ def main(app):
             ```{{jupyter-execute}}
             :hide-code:
 
-            {code_text.replace('backend="none"', 'backend="plotly"')}
+            {plotly_code}
             ```
 
             Link to this page with the [plotly tab selected]({site_url}/gallery/{basename}.html?backend=plotly#synchronised-tabs)
