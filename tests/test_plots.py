@@ -187,6 +187,16 @@ class TestPlots:  # pylint: disable=too-many-public-methods
         assert "item" in pc.viz["plot"].dims
         assert len(pc.viz["plot"].coords["item"]) == 2
 
+    def test_combine_plots_dict_input(self, datatree, backend):
+        pc = combine_plots(
+            {"m1": datatree, "m2": datatree},
+            plots=[(plot_dist, {})],
+            var_names=["mu"],
+            backend=backend,
+        )
+        assert "figure" in pc.viz.data_vars
+        assert "item" in pc.viz["plot"].dims
+
     def test_combine_plots_col_wrap(self, datatree, backend):
         pc = combine_plots(
             datatree,
@@ -289,6 +299,12 @@ class TestPlots:  # pylint: disable=too-many-public-methods
         assert "dist" in pc.viz.children
         assert all("hierarchy" not in pc.viz[visual]["mu"].dims for visual in visuals)
         assert all("hierarchy" in pc.viz[visual]["theta"].dims for visual in visuals)
+
+    @pytest.mark.parametrize("kind", ["kde", "hist", "ecdf"])
+    def test_plot_dist_dataarray(self, datatree, backend, kind):
+        pc = plot_dist(datatree.posterior["mu"], backend=backend, kind=kind)
+        assert not pc.aes
+        assert "mu" in pc.viz["dist"].data_vars
 
     @pytest.mark.parametrize("kind", ["kde", "hist", "ecdf"])
     def test_plot_dist_filled(self, datatree, backend, kind):
@@ -508,7 +524,7 @@ class TestPlots:  # pylint: disable=too-many-public-methods
             .assign_coords(column=["labels", "forest", "ess"])
         )
         pc = plot_forest(dt_aux, combined=True, backend=backend)
-        mock_ess = datatree["posterior"].ds.mean(("chain", "draw"))
+        mock_ess = datatree["posterior"].dataset.mean(("chain", "draw"))
         pc.map(visuals.scatter_x, "ess", data=mock_ess, coords={"column": "ess"}, color="blue")
         assert "plot" in pc.viz.data_vars
         assert pc.viz["plot"].sizes["column"] == 3
@@ -1231,6 +1247,13 @@ class TestPlots:  # pylint: disable=too-many-public-methods
         assert "alpha" in pc.viz["credible_interval"]["mu"].dims
         assert "hierarchy" in pc.viz["credible_interval"]["theta"].dims
 
+    @pytest.mark.parametrize("plot", [plot_prior_posterior, plot_psense_dist])
+    def test_legend_visuals(self, datatree, backend, plot):
+        pc = plot(datatree, backend=backend, visuals={"legend": {"title": "Custom"}})
+        assert "legend" in pc.viz.children
+        pc = plot(datatree, backend=backend, visuals={"legend": False})
+        assert "legend" not in pc.viz.children
+
     def test_plot_psense_dist_sample(self, datatree_sample, backend):
         pc = plot_psense_dist(datatree_sample, backend=backend, sample_dims="sample")
         assert "figure" in pc.viz.data_vars
@@ -1314,7 +1337,7 @@ class TestPlots:  # pylint: disable=too-many-public-methods
             .assign_coords(column=["labels", "ridge", "ess"])
         )
         pc = plot_ridge(dt_aux, combined=True, backend=backend)
-        mock_ess = datatree["posterior"].ds.mean(("chain", "draw"))
+        mock_ess = datatree["posterior"].dataset.mean(("chain", "draw"))
         pc.map(visuals.scatter_x, "ess", data=mock_ess, coords={"column": "ess"}, color="blue")
         assert "plot" in pc.viz.data_vars
         assert pc.viz["plot"].sizes["column"] == 3
