@@ -1018,7 +1018,7 @@ class TestPlots:  # pylint: disable=too-many-public-methods
         assert "hierarchy" in pc.viz["scatter"]["theta"].dims
         assert pc.viz["xlabel"]["mu"].dims == ()
         assert pc.viz["xlabel"]["theta"].dims == ("hierarchy",)
-    
+
     @pytest.mark.parametrize("divergences", ["none", "one", "two", "all_but_one", "all"])
     @pytest.mark.parametrize("norm_method", (None, "normal", "minmax", "rank"))
     def test_plot_parallel(self, datatree, norm_method, backend, divergences):
@@ -1032,10 +1032,10 @@ class TestPlots:  # pylint: disable=too-many-public-methods
             "all": total,
         }[divergences]
         diverging.values.flat[:count] = True
-    
+
         dt = datatree.copy()
         dt["sample_stats"] = dt["sample_stats"].to_dataset().assign(diverging=diverging)
-    
+
         pc = plot_parallel(
             dt,
             var_names=["theta", "tau", "mu"],
@@ -1044,19 +1044,19 @@ class TestPlots:  # pylint: disable=too-many-public-methods
             visuals={"xticks": {"rotation": 30}},
             backend=backend,
         )
-    
+
         assert "figure" in pc.viz.data_vars
         assert "line" in pc.viz.children
         assert "diverging" in pc.viz["line"].dims
         assert "xticks" in pc.viz.children
         assert "diverging" not in pc.viz["xticks"].dims
         assert "labels" in pc.viz["xticks"].dims
-    
+
         expected_counts = {False: total - count, True: count}
         assert set(pc.viz["line"].coords["diverging"].values.tolist()) == {
             value for value, n in expected_counts.items() if n
         }
-    
+
         if backend == "none":
             for value, n in expected_counts.items():
                 if n:
