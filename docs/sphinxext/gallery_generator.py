@@ -4,7 +4,6 @@
 import json
 import os
 import re
-import warnings
 from collections import defaultdict
 from pathlib import Path
 
@@ -175,15 +174,7 @@ def main(app):
             mpl_noshow_code = code_text.replace('backend="none"', 'backend="matplotlib"').replace(
                 "pc.show()", ""
             )
-            with warnings.catch_warnings():
-                if basename in {"plot_rank_dist", "plot_trace_dist", "combine_plots"}:
-                    warnings.filterwarnings(
-                        "ignore",
-                        message="At least one parameter has an ESS below ",
-                        category=UserWarning,
-                        module=r"arviz_plots\.plots\.(rank_plot|trace_plot)",
-                    )
-                exec(compile(mpl_noshow_code, basename, "exec"))  # pylint: disable=exec-used
+            exec(compile(mpl_noshow_code, basename, "exec"))  # pylint: disable=exec-used
             fig = plt.gcf()
             fig.canvas.draw()
             fig.savefig(images_dir / f"{basename}.png", dpi=75)
