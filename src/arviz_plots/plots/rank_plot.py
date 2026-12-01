@@ -199,9 +199,7 @@ def plot_rank(
     ecdf_dims = ["draw"]
 
     sample_size = np.prod([len(distribution[dims]) for dims in ecdf_dims])
-    # Compute ranks
-    dt_ecdf_ranks = distribution.azstats.compute_ranks(dim=sample_dims)
-    # ecdf pit assumes inputs already scaled to [0, 1], so use relative ranks here
+    # ecdf pit assumes inputs already scaled to [0, 1], so use relative ranks
     dt_ranks_rel = distribution.azstats.compute_ranks(dim=sample_dims, relative=True)
     # Compute ECDF
     dt_ecdf = dt_ranks_rel.azstats.ecdf(dim=ecdf_dims, pit=True, npoints=sample_size)
@@ -209,7 +207,7 @@ def plot_rank(
         {
             dim: "ecdf_dim"
             for dim in dt_ecdf.dims
-            if dim not in dt_ecdf_ranks.dims and dim != "plot_axis"
+            if dim not in dt_ranks_rel.dims and dim != "plot_axis"
         }
     )
 
@@ -236,16 +234,16 @@ def plot_rank(
         pc_kwargs["aes"] = pc_kwargs.get("aes", {}).copy()
         pc_kwargs.setdefault("col_wrap", 4)
         pc_kwargs.setdefault(
-            "cols", ["__variable__"] + [dim for dim in dt_ecdf_ranks.dims if dim not in sample_dims]
+            "cols", ["__variable__"] + [dim for dim in dt_ranks_rel.dims if dim not in sample_dims]
         )
         if "chain" in distribution:
             pc_kwargs["aes"].setdefault("color", ["chain"])
             pc_kwargs["aes"].setdefault("overlay", ["chain"])
 
-        pc_kwargs = set_wrap_layout(pc_kwargs, plot_bknd, dt_ecdf_ranks)
+        pc_kwargs = set_wrap_layout(pc_kwargs, plot_bknd, dt_ranks_rel)
         pc_kwargs["figure_kwargs"].setdefault("sharex", True)
         plot_collection = PlotCollection.wrap(
-            dt_ecdf_ranks,
+            dt_ranks_rel,
             backend=backend,
             **pc_kwargs,
         )
