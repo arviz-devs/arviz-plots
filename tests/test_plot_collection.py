@@ -505,6 +505,57 @@ class TestMap:
         assert all(var_name in pc.viz["mean"].data_vars for var_name in dataset.data_vars)
         assert all(pc.viz["mean"][var_name].size == 1 for var_name in dataset.data_vars)
 
+    def test_map_updates_stored_artist(self, dataset):
+        pc = generate_plot_collection1(dataset)
+        pc.map(map_auxiliar, "mean")
+        first = pc.get_viz("mean", "mu")
+        pc.map(map_auxiliar, "mean", data=dataset * 2)
+        assert pc.get_viz("mean", "mu") == first * 2
+
+    def test_map_remap_clears_skipped_slots(self, dataset):
+        pc = generate_plot_collection1(dataset)
+        pc.map(map_auxiliar, "mean")
+        ds_nan = dataset.copy(deep=True)
+        ds_nan["theta"][..., 2] = np.nan
+        pc.map(map_auxiliar, "mean", data=ds_nan)
+        stored = pc.viz["mean"]["theta"]
+        assert stored.sel(hierarchy=2).item() is None
+        assert stored.sel(hierarchy=0).item() is not None
+
+    def test_map_remap_keeps_other_variables(self, dataset):
+        pc = generate_plot_collection1(dataset)
+        pc.map(map_auxiliar, "mean")
+        theta_before = pc.viz["mean"]["theta"].values.copy()
+        pc.map(map_auxiliar, "mean", data=dataset[["mu"]] * 2)
+        np.testing.assert_array_equal(pc.viz["mean"]["theta"].values, theta_before)
+
+    def test_map_remap_new_artist_dims(self, dataset):
+        pc = generate_plot_collection1(dataset)
+        pc.map(map_auxiliar, "mean")
+        pc.map(
+            lambda da, target, **kwargs: np.array([1.0, 2.0]),
+            "mean",
+            artist_dims={"pair": 2},
+        )
+        stored = pc.viz["mean"]["mu"]
+        assert stored.sizes["pair"] == 2
+        np.testing.assert_array_equal(stored.values.astype(float), [1.0, 2.0])
+
+    def test_get_viz_after_viz_modification(self, dataset):
+        pc = generate_plot_collection1(dataset)
+        pc.map(map_auxiliar, "mean")
+        assert pc.get_viz("mean", "theta", hierarchy=0) != "new"
+        pc.viz["mean"]["theta"] = pc.viz["mean"]["theta"].copy(data=np.full(7, "new", dtype=object))
+        assert pc.get_viz("mean", "theta", hierarchy=0) == "new"
+
+    def test_get_aes_kwargs_after_aes_modification(self, dataset):
+        pc = generate_plot_collection1(dataset)
+        assert pc.get_aes_kwargs(["color"], "theta", {"hierarchy": 0}) == {"color": "theta_C0"}
+        pc.aes["color"]["theta"] = pc.aes["color"]["theta"].copy(
+            data=[f"new_C{i}" for i in range(7)]
+        )
+        assert pc.get_aes_kwargs(["color"], "theta", {"hierarchy": 0}) == {"color": "new_C0"}
+
     def test_map_subset_nostore(self, dataset):
         pc = generate_plot_collection1(dataset)
         da_list = []

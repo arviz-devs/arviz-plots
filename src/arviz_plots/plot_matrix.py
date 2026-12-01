@@ -242,6 +242,7 @@ class PlotMatrix(PlotCollection):
             coords={dim: data[dim] for dim in aes_dims},
             attrs=attrs,
         )
+        self._invalidate_viz_cache(func_label)
 
     def store_in_artist_da(
         self, aux_artist, func_label, var_name, sel, var_name_y=None, sel_y=None

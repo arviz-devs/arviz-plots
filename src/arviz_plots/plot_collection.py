@@ -1,4 +1,4 @@
-# pylint: disable=too-many-lines, too-many-public-methods
+# pylint: disable=too-many-lines, too-many-public-methods, too-many-instance-attributes
 """Plot collection class."""
 
 import warnings
@@ -80,6 +80,76 @@ def sel_subset(sel, ds_da):
                 dim_subset[key] = sel[key]
                 dims_with_coords.append(da_indexer.dims[0])
     return dim_subset
+
+
+def build_posmaps(da):
+    """Build mappings from coordinate labels to integer positions for a DataArray.
+
+    Dimensions with non-unique indexes get ``None`` to signal positional indexing
+    isn't safe and label based selection should be used instead.
+    """
+    posmaps = {}
+    for dim in da.dims:
+        index = da.get_index(dim)
+        if index.is_unique:
+            posmaps[dim] = {value: i for i, value in enumerate(index.tolist())}
+        else:
+            posmaps[dim] = None
+    return posmaps
+
+
+def get_indexer(posmaps, subset, dims):
+    """Get a positional indexer for `subset` or ``None`` if it isn't possible.
+
+    Label lookups can fail when selections aren't exact scalar labels (e.g. slices,
+    lists or values that need to be parsed by a pandas index) or when a selected
+    dimension has a non-unique index, in which case callers should fall back
+    to label based selection.
+    """
+    try:
+        return tuple(posmaps[dim][subset[dim]] if dim in subset else slice(None) for dim in dims)
+    except (KeyError, TypeError):
+        return None
+
+
+def positional_sel(da, posmaps, subset, allow_array=False):
+    """Fast equivalent of ``da.sel(subset)`` for numpy backed DataArrays.
+
+    Avoids the overhead of label based selection by translating `subset` into
+    integer positions with the maps created by :func:`build_posmaps`.
+
+    Parameters
+    ----------
+    da : DataArray
+    posmaps : dict
+        Output of ``build_posmaps(da)``.
+    subset : mapping
+        Output of :func:`sel_subset`, mapping dimension names to scalar labels.
+    allow_array : bool, default False
+        If False, only results with a single element are returned, otherwise
+        numpy arrays can also be returned.
+
+    Returns
+    -------
+    found : bool
+        Whether the fast path could be used. If False, callers must use ``.sel``.
+    value : any
+        The selected scalar (as returned by ``.item()``), or a numpy array
+        if `allow_array` is True and the result has more than one element.
+    """
+    data = da.variable.data
+    indexer = None
+    if set(subset).issubset(da.dims) and isinstance(data, np.ndarray):
+        indexer = get_indexer(posmaps, subset, da.dims)
+    if indexer is None:
+        return False, None
+    value = data[indexer]
+    if len(subset) == da.ndim:
+        # all dimensions selected: numpy returns the element itself
+        return True, value.item() if isinstance(value, np.generic) else value
+    if value.size == 1:
+        return True, value.item()
+    return allow_array, value if allow_array else None
 
 
 def subset_ds(ds, var_name, sel):
@@ -316,8 +386,27 @@ class PlotCollection:
             self._aes_dt = self.generate_aes_dt(aes, data, **kwargs)
         else:
             self._aes_dt = aes_dt
+        # Caches of (DataArray, posmaps) used to speed up `get_viz`, `store_in_artist_da`
+        # and `get_aes_kwargs`. They hold references to DataArrays that share memory
+        # with `_viz_dt` and `_aes_dt`, so they must be invalidated whenever those change.
         self._aes_data_vars = None
         self._aes_dims = None
+        self._aes_cache = {}
+        self._viz_cache = {}
+
+    def _invalidate_aes_cache(self):
+        """Drop all cached information derived from ``_aes_dt``."""
+        self._aes_data_vars = None
+        self._aes_dims = None
+        self._aes_cache = {}
+
+    def _invalidate_viz_cache(self, artist_name=None):
+        """Drop cached information derived from ``_viz_dt``, for `artist_name` or all of it."""
+        if artist_name is None:
+            self._viz_cache = {}
+            return
+        for key in [key for key in self._viz_cache if key[0] == artist_name]:
+            del self._viz_cache[key]
 
     def _repr_html_(self):
         if "figure" not in self._viz_dt:
@@ -362,6 +451,9 @@ class PlotCollection:
         .PlotCollection.get_aes_kwargs
         """
         if self.coords is None:
+            # the returned DataTree can be modified in place, so cached views
+            # of it can't be trusted anymore
+            self._invalidate_aes_cache()
             return self._aes_dt
         return xr.DataTree.from_dict(
             {
@@ -375,6 +467,7 @@ class PlotCollection:
         if self.coords is not None:
             raise ValueError("Can't modify `aes` DataTree while `coords` is set")
         self._aes_dt = value
+        self._invalidate_aes_cache()
 
     @property
     def viz(self):
@@ -397,6 +490,9 @@ class PlotCollection:
         See :meth:`arviz_plots.PlotCollection.map` for more details.
         """
         if self.coords is None:
+            # the returned DataTree can be modified in place, so cached views
+            # of it can't be trusted anymore
+            self._invalidate_viz_cache()
             return self._viz_dt
         # TODO: use .loc on DataTree directly (once available), otherwise, changes to
         # .viz aren't stored in the PlotCollection class, same in `aes`
@@ -413,6 +509,7 @@ class PlotCollection:
         if self.coords is not None:
             raise ValueError("Can't modify `viz` DataTree while `coords` is set")
         self._viz_dt = value
+        self._invalidate_viz_cache()
 
     @property
     def coords(self):
@@ -724,8 +821,7 @@ class PlotCollection:
         arviz_plots.PlotCollection.get_aes_as_dataset
         """
         self._aes_dt[aes_key] = dataset
-        self._aes_data_vars = None
-        self._aes_dims = None
+        self._invalidate_aes_cache()
 
     @property
     def facet_dims(self):
@@ -742,6 +838,30 @@ class PlotCollection:
             plot = plot.sel(subset)
         return set(plot.dims)
 
+    def _get_viz_cached(self, artist_name, var_name=None):
+        """Get the ``viz`` element for `artist_name` and `var_name` and its position maps.
+
+        DataArrays are cached together with their position maps. Other objects
+        (e.g. Datasets when `var_name` is ambiguous) are returned with ``None``
+        as position maps and are not cached.
+        """
+        key = (artist_name, var_name)
+        cached = self._viz_cache.get(key)
+        if cached is not None:
+            return cached
+        out = self._viz_dt[artist_name]
+        if isinstance(out, xr.DataTree):
+            out = out.dataset
+            if var_name is not None:
+                out = out[var_name]
+            elif len(out.data_vars) == 1:
+                out = out[list(out.data_vars)[0]]
+        if not isinstance(out, xr.DataArray):
+            return out, None
+        cached = (out, build_posmaps(out))
+        self._viz_cache[key] = cached
+        return cached
+
     def get_viz(self, artist_name, var_name=None, sel=None, **sel_kwargs):
         """Get element from ``.viz`` that corresponds to the provided subset.
 
@@ -757,14 +877,12 @@ class PlotCollection:
         if sel is None:
             sel = {}
         sel = sel | sel_kwargs
-        out = self._viz_dt[artist_name]
-        if isinstance(out, xr.DataTree):
-            out = out.dataset
-            if var_name is not None:
-                out = out[var_name]
-            elif len(out.data_vars) == 1:
-                out = out[list(out.data_vars)[0]]
+        out, posmaps = self._get_viz_cached(artist_name, var_name)
         subset = sel_subset({**sel, **(self.coords or {})}, out)
+        if posmaps is not None:
+            found, value = positional_sel(out, posmaps, subset)
+            if found:
+                return value
         if subset:
             out = out.sel(subset)
         if isinstance(out, xr.DataArray) and out.size == 1:
@@ -1174,14 +1292,21 @@ class PlotCollection:
         artist_ds = (
             xr.merge(artist_das, compat="override", join="outer") if artist_das else xr.Dataset()
         )
+        attrs = {"ignore_aes": ignore_aes} if ignore_aes else {}
+        existing = self._viz_dt.children.get(func_label)
+        if existing is not None:
+            # Keep visuals of variables not present in `data`, but replace the ones that are:
+            # newly allocated arrays must win so their shape and empty slots are respected.
+            previous_ds = existing.to_dataset().drop_vars(
+                list(artist_ds.data_vars), errors="ignore"
+            )
+            artist_ds = xr.merge([previous_ds, artist_ds], compat="override", join="outer")
+            attrs = existing.attrs
+        # assigning the whole node at once is much faster than one variable at a time
         artist_dt = xr.DataTree(artist_ds)
-        if ignore_aes:
-            artist_dt.attrs = {"ignore_aes": ignore_aes}
-        if func_label in self._viz_dt.children:
-            for var_name, da in artist_dt.items():
-                self._viz_dt[func_label][var_name] = da
-        else:
-            self._viz_dt[func_label] = artist_dt
+        artist_dt.attrs = attrs
+        self._viz_dt[func_label] = artist_dt
+        self._invalidate_viz_cache(func_label)
 
     def get_target(self, var_name, selection):
         """Get the target that corresponds to the given variable and selection."""
@@ -1258,16 +1383,21 @@ class PlotCollection:
             }
         return self._aes_dims
 
-    # TODO: Using an lru_cache will speed up calls to `.map`, especially in objects with a lot of
-    # aes especially, but we with this being a method instead of a function we need to understand
-    # the memory usage implications of this given the decoration happens at the class level
-    # instead of the instance level. Potentially useful references
-    # - FAQ on Python docs: https://docs.python.org/3/faq/programming.html#faq-cache-method-calls
-    # - Memray tutorial on lru_cache https://bloomberg.github.io/memray/tutorials/3.html
-    # @lru_cache(maxsize=500)
     def _get_aes_kwargs_var_name(
         self, aes_key: Hashable, var_name: Hashable, selection: tuple[tuple[Hashable, Hashable]]
     ):
+        key = (aes_key, var_name)
+        cached = self._aes_cache.get(key)
+        if cached is None:
+            aes_da = self._aes_dt[aes_key][var_name]
+            cached = (aes_da, build_posmaps(aes_da))
+            self._aes_cache[key] = cached
+        aes_da, posmaps = cached
+        found, value = positional_sel(
+            aes_da, posmaps, sel_subset(dict(selection), aes_da), allow_array=True
+        )
+        if found:
+            return value
         return subset_ds(self._aes_dt[aes_key], var_name, dict(selection))
 
     def get_aes_kwargs(self, aes, var_name, selection):
@@ -1431,7 +1561,7 @@ class PlotCollection:
             )
 
         for var_name, sel, isel in plotters:
-            da = data[var_name].sel(sel)
+            da = data[var_name].isel(isel)
             try:
                 if np.all(np.isnan(da)):
                     continue
@@ -1460,8 +1590,17 @@ class PlotCollection:
 
     def store_in_artist_da(self, aux_artist, func_label, var_name, sel):
         """Store the visual object of `var_name`+`sel` combination in `func_label` variable."""
-        artist_da = self._viz_dt[func_label][var_name]
+        artist_da, posmaps = self._get_viz_cached(func_label, var_name)
         subset = sel_subset({**sel, **(self.coords or {})}, artist_da)
+        data = artist_da.variable.data
+        if subset and set(subset).issubset(artist_da.dims) and isinstance(data, np.ndarray):
+            indexer = get_indexer(posmaps, subset, artist_da.dims)
+            if indexer is not None:
+                # `data` shares memory with `_viz_dt`, writing to it updates the stored visual
+                if isinstance(aux_artist, np.ndarray) and aux_artist.ndim == 0:
+                    aux_artist = aux_artist.item()
+                data[indexer] = aux_artist
+                return
         artist_da.loc[subset] = aux_artist
 
     def add_title(self, text, *, color="B1", size=None, **kwargs):
@@ -1515,6 +1654,8 @@ class PlotCollection:
             self._viz_dt["figure"] = xr.DataArray(new_fig)
 
         self._viz_dt["figure_title"] = xr.DataArray(title_obj)
+        self._invalidate_viz_cache("figure")
+        self._invalidate_viz_cache("figure_title")
 
     def facet_map(
         self, func, func_label=None, *, var_names=None, filter_vars=None, coords=None, **kwargs
