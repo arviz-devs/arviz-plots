@@ -2,7 +2,7 @@
 """Plot collection class."""
 
 import warnings
-from collections.abc import Hashable
+from functools import cache
 from importlib import import_module
 from pathlib import Path
 
@@ -80,6 +80,28 @@ def sel_subset(sel, ds_da):
                 dim_subset[key] = sel[key]
                 dims_with_coords.append(da_indexer.dims[0])
     return dim_subset
+
+
+def _prepare_array(da):
+    """Prepare scalar label lookups for the duration of one map call."""
+    positions = {}
+    for dim in da.dims:
+        index = da.get_index(dim)
+        if index.is_unique:
+            positions[dim] = {label: i for i, label in enumerate(index)}
+    return da, positions
+
+
+def _indexer(da, positions, subset):
+    """Fall back to xarray for non-scalar labels, non-unique or auxiliary indexes."""
+    if not isinstance(da.variable.data, np.ndarray) or not subset.keys() <= positions.keys():
+        return None
+    try:
+        return tuple(
+            positions[dim][subset[dim]] if dim in subset else slice(None) for dim in da.dims
+        )
+    except (KeyError, TypeError):
+        return None
 
 
 def subset_ds(ds, var_name, sel):
@@ -1258,18 +1280,6 @@ class PlotCollection:
             }
         return self._aes_dims
 
-    # TODO: Using an lru_cache will speed up calls to `.map`, especially in objects with a lot of
-    # aes especially, but we with this being a method instead of a function we need to understand
-    # the memory usage implications of this given the decoration happens at the class level
-    # instead of the instance level. Potentially useful references
-    # - FAQ on Python docs: https://docs.python.org/3/faq/programming.html#faq-cache-method-calls
-    # - Memray tutorial on lru_cache https://bloomberg.github.io/memray/tutorials/3.html
-    # @lru_cache(maxsize=500)
-    def _get_aes_kwargs_var_name(
-        self, aes_key: Hashable, var_name: Hashable, selection: tuple[tuple[Hashable, Hashable]]
-    ):
-        return subset_ds(self._aes_dt[aes_key], var_name, dict(selection))
-
     def get_aes_kwargs(self, aes, var_name, selection):
         """Get the aesthetic mappings for the given variable and selection as a dictionary.
 
@@ -1300,38 +1310,72 @@ class PlotCollection:
         --------
         .PlotCollection.generate_aes_dt
         """
+        return self._get_aes_kwargs(aes, var_name, selection, None)
+
+    def _get_aes_kwargs(self, aes, var_name, selection, arrays):
         aes_kwargs = {}
         selection = {**selection, **(self.coords or {})}
         for aes_key in aes:
             if aes_key.startswith("overlay"):
                 continue
             if var_name in self.aes_data_vars[aes_key]:
-                sel_i = {
-                    k: v for k, v in selection.items() if k in self.aes_dims[(aes_key, var_name)]
-                }
-                aes_kwargs[aes_key] = self._get_aes_kwargs_var_name(
-                    aes_key, var_name, tuple(sel_i.items())
-                )
+                name = var_name
+            elif all(dim in selection for dim in self.aes_dims[(aes_key, "mapping")]):
+                name = "mapping"
+            elif "neutral_element" in self.aes_data_vars[aes_key]:
+                name = "neutral_element"
             else:
-                if all(dim in selection for dim in self.aes_dims[(aes_key, "mapping")]):
-                    sel_i = {
-                        k: v
-                        for k, v in selection.items()
-                        if k in self.aes_dims[(aes_key, "mapping")]
-                    }
-                    aes_kwargs[aes_key] = self._get_aes_kwargs_var_name(
-                        aes_key, "mapping", tuple(sel_i.items())
-                    )
-                elif "neutral_element" in self.aes_data_vars[aes_key]:
-                    aes_kwargs[aes_key] = self._get_aes_kwargs_var_name(
-                        aes_key, "neutral_element", tuple()
-                    )
-                else:
-                    raise ValueError(
-                        f"{aes_key} has no neutral element initialized but "
-                        f"{var_name} needs a neutral element."
-                    )
+                raise ValueError(
+                    f"{aes_key} has no neutral element initialized but "
+                    f"{var_name} needs a neutral element."
+                )
+            key = (aes_key, name)
+            subset = {dim: selection[dim] for dim in self.aes_dims[key] if dim in selection}
+            if arrays is not None:
+                if key not in arrays:
+                    arrays[key] = _prepare_array(self._aes_dt[aes_key][name])
+                da, positions = arrays[key]
+                indexer = _indexer(da, positions, subset)
+                if indexer is not None:
+                    value = da.variable.data[indexer]
+                    if isinstance(value, (np.generic, np.ndarray)) and value.size == 1:
+                        value = value.item()
+                    aes_kwargs[aes_key] = value
+                    continue
+            aes_kwargs[aes_key] = subset_ds(self._aes_dt[aes_key], name, subset)
         return aes_kwargs
+
+    def _map_handlers(self):
+        """Keep references to plot and artist arrays only while mapping one visual."""
+
+        @cache
+        def prepare(label, var_name):
+            da = self._viz_dt[label]
+            if isinstance(da, xr.DataTree):
+                da = da[var_name]
+            return _prepare_array(da)
+
+        def get_target(var_name, selection):
+            da, positions = prepare("plot", var_name)
+            subset = sel_subset({**selection, **(self.coords or {})}, da)
+            if len(subset) == da.ndim:
+                indexer = _indexer(da, positions, subset)
+                if indexer is not None:
+                    return da.variable.data[indexer]
+            return self.get_target(var_name, selection)
+
+        def store(aux_artist, func_label, var_name, sel):
+            da, positions = prepare(func_label, var_name)
+            subset = sel_subset({**sel, **(self.coords or {})}, da)
+            indexer = _indexer(da, positions, subset)
+            if indexer is None or not subset:
+                self.store_in_artist_da(aux_artist, func_label, var_name, sel)
+                return
+            if isinstance(aux_artist, np.ndarray) and aux_artist.ndim == 0:
+                aux_artist = aux_artist.item()
+            da.variable.data[indexer] = aux_artist
+
+        return get_target, store
 
     def map(
         self,
@@ -1430,17 +1474,20 @@ class PlotCollection:
                 ignore_aes=ignore_aes,
             )
 
+        get_target, store = self._map_handlers()
+        aes_arrays = {}
+        data_vars = dict(data.data_vars)
         for var_name, sel, isel in plotters:
-            da = data[var_name].sel(sel)
+            da = data_vars[var_name].isel(isel)
             try:
-                if np.all(np.isnan(da)):
+                if np.all(np.isnan(da.data)):
                     continue
             except TypeError:
                 pass
             sel_plus = {**sel, **coords}
-            target = self.get_target(var_name, sel_plus)
+            target = get_target(var_name, sel_plus)
 
-            aes_kwargs = self.get_aes_kwargs(aes, var_name, sel_plus)
+            aes_kwargs = self._get_aes_kwargs(aes, var_name, sel_plus, aes_arrays)
 
             func_kwargs = {
                 **aes_kwargs,
@@ -1456,7 +1503,7 @@ class PlotCollection:
             if store_artist:
                 if np.size(aux_artist) == 1:
                     aux_artist = np.squeeze(aux_artist)
-                self.store_in_artist_da(aux_artist, func_label, var_name, sel)
+                store(aux_artist, func_label, var_name, sel)
 
     def store_in_artist_da(self, aux_artist, func_label, var_name, sel):
         """Store the visual object of `var_name`+`sel` combination in `func_label` variable."""
