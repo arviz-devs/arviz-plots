@@ -29,6 +29,7 @@ from arviz_plots.visuals import (
     ecdf_line,
     labelled_title,
     labelled_x,
+    line_xy,
     remove_axis,
     scatter_xy,
     set_ylim,
@@ -52,6 +53,7 @@ def plot_rank(
     aes_by_visuals: Mapping[
         Literal[
             "ecdf_lines",
+            "ref_line",
             "xlabel",
             "title",
         ],
@@ -60,6 +62,7 @@ def plot_rank(
     visuals: Mapping[
         Literal[
             "ecdf_lines",
+            "ref_line",
             "xlabel",
             "title",
             "remove_axis",
@@ -122,6 +125,7 @@ def plot_rank(
         Valid keys are:
 
         * ecdf_lines -> passed to :func:`~arviz_plots.visuals.ecdf_line`
+        * ref_line -> passed to :func:`~arviz_plots.visuals.line_xy`
         * xlabel -> passed to :func:`~arviz_plots.visuals.labelled_x`
         * title -> passed to :func:`~arviz_plots.visuals.labelled_title`
         * remove_axis -> not passed anywhere, can only be ``False`` to skip calling this function
@@ -248,6 +252,23 @@ def plot_rank(
 
     aes_by_visuals.setdefault("ecdf_lines", plot_collection.aes_set)
 
+    ## reference line
+    ref_ls_kwargs = get_visual_kwargs(visuals, "ref_line")
+    if ref_ls_kwargs is not False:
+        _, _, ref_ls_ignore = filter_aes(plot_collection, aes_by_visuals, "ref_line", sample_dims)
+        ref_ls_kwargs.setdefault("color", "B3")
+        ref_ls_kwargs.setdefault("linestyle", "C1")
+
+        plot_collection.map(
+            line_xy,
+            "ref_line",
+            data=dt_ecdf.sel(plot_axis="x"),
+            x=[0, 1],
+            y=0,
+            ignore_aes=ref_ls_ignore,
+            **ref_ls_kwargs,
+        )
+
     ## ecdf_line
     ecdf_ls_kwargs = get_visual_kwargs(visuals, "ecdf_lines")
 
@@ -272,7 +293,7 @@ def plot_rank(
         if "color" not in suspicious_aes:
             suspicious_kwargs.setdefault("color", "B1")
         if "marker" not in suspicious_aes:
-            suspicious_kwargs.setdefault("marker", "C6")
+            suspicious_kwargs.setdefault("marker", "C0")
 
         plot_collection.map(
             scatter_xy,

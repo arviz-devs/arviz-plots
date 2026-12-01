@@ -45,12 +45,13 @@ def plot_rank_dist(
     backend=None,
     labeller=None,
     aes_by_visuals: Mapping[
-        Literal["dist", "rank", "label", "ticklabels", "xlabel_rank"], Sequence[str]
+        Literal["dist", "rank", "ref_line", "label", "ticklabels", "xlabel_rank"], Sequence[str]
     ] = None,
     visuals: Mapping[
         Literal[
             "dist",
             "rank",
+            "ref_line",
             "label",
             "ticklabels",
             "xlabel_rank",
@@ -120,6 +121,7 @@ def plot_rank_dist(
           * "dot" -> passed to :func:`~arviz_plots.visuals.scatter_xy`
 
         * "rank" -> passed to :func:`~.visuals.ecdf_line`
+        * "ref_line" -> passed to :func:`~.visuals.line_xy`
         * "label" -> :func:`~.visuals.labelled_x` and :func:`~.visuals.labelled_y`
         * "ticklabels" -> :func:`~.visuals.ticklabel_props`
         * "xlabel_rank" -> :func:`~.visuals.labelled_x`
@@ -349,12 +351,19 @@ def plot_rank_dist(
 
     # rank
     rank_kwargs = get_visual_kwargs(visuals, "rank")
+    ref_line_kwargs = get_visual_kwargs(visuals, "ref_line")
     div_kwargs = get_visual_kwargs(visuals, "divergence")
     xlabel_kwargs = get_visual_kwargs(visuals, "xlabel_rank")
-    visuals_rank = {"ecdf_lines": rank_kwargs, "xlabel": xlabel_kwargs, "title": False}
+    visuals_rank = {
+        "ecdf_lines": rank_kwargs,
+        "xlabel": xlabel_kwargs,
+        "title": False,
+        "ref_line": ref_line_kwargs,
+    }
     aes_by_visuals_rank = {
         "ecdf_lines": aes_by_visuals.get("rank", {}),
         "xlabel": aes_by_visuals.get("xlabel_rank", {}),
+        "ref_line": aes_by_visuals.get("ref_line", {}),
     }
     plot_collection.coords = {"column": "rank"}
     plot_rank(
