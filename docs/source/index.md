@@ -101,6 +101,7 @@ ArviZ in Context <https://arviz-devs.github.io/EABM/>
 
 contributing/testing
 contributing/new_plot
+contributing/backend_architecture
 contributing/docs
 ```
 
