@@ -143,11 +143,10 @@ def plot_dist(
         Indicates the probability that should be contained within the plotted credible interval.
         Defaults to ``rcParams["stats.ci_prob"]``
     circ_var_names : str or sequence of str, optional
-        Circular variables, in radians in [-π, π]. For these variables the KDE wraps around
-        the circle, the point estimate is the circular mean and the credible interval is the
-        circular HDI, drawn as two segments when it goes through ±π. The HDI is used for them
-        whatever the value of `ci_kind`. Only ``kind="kde"`` and ``point_estimate="mean"``
-        are supported for circular variables.
+        Circular variables, in radians in [-π, π]. For these variables, the KDE wraps around
+        the circle; the point estimate is the circular mean and the credible interval is the
+        circular HDI. `ci_kind` is ignored for these variables. Only ``kind="kde"`` and
+        ``point_estimate="mean"`` are supported for circular variables.
     plot_collection : PlotCollection, optional
     backend : {"matplotlib", "bokeh"}, optional
     labeller : labeller, optional
