@@ -124,6 +124,7 @@ html_theme_options = {
     "logo": {
         "image_light": "_static/ArviZ.png",
         "image_dark": "_static/ArviZ_white.png",
+        "link": "https://python.arviz.org/en/stable/",
     }
 }
 html_favicon = "_static/favicon.ico"
