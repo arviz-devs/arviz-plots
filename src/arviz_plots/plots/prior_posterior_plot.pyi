@@ -16,7 +16,6 @@ from arviz_plots.plots.dist_plot import plot_dist
 from arviz_plots.plots.utils import (
     get_visual_kwargs,
     process_group_variables_coords,
-    set_wrap_layout,
 )
 
 from .plot_collection import PlotCollection

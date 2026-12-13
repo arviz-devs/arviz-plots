@@ -1,7 +1,6 @@
 """psense quantities plot code."""
 
 from collections.abc import Mapping, Sequence
-from importlib import import_module
 from typing import Any, Literal
 
 from arviz_base import extract, rcParams
@@ -15,7 +14,6 @@ from arviz_plots.plots.utils import (
     filter_aes,
     get_visual_kwargs,
     process_group_variables_coords,
-    set_grid_layout,
 )
 from arviz_plots.visuals import hline, labelled_title, labelled_x, line_xy, scatter_xy, set_xticks
 
@@ -263,8 +261,6 @@ def plot_psense_quantities(
         min_ = baseline_quantities - mcse_quantities * 2
         max_ = baseline_quantities + mcse_quantities * 2
 
-    plot_bknd = import_module(f".backend.{backend}", package="arviz_plots")
-
     if plot_collection is None:
         pc_kwargs["figure_kwargs"] = pc_kwargs.get("figure_kwargs", {}).copy()
         pc_kwargs["figure_kwargs"].setdefault("sharex", True)
@@ -281,7 +277,6 @@ def plot_psense_quantities(
                 if dim not in sample_dims + ["component_group", "alpha"]
             ],
         )
-        pc_kwargs = set_grid_layout(pc_kwargs, plot_bknd, ds_quantities)
 
         plot_collection = PlotCollection.grid(
             ds_quantities,

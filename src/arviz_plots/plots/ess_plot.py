@@ -1,7 +1,6 @@
 """ess plot code."""
 
 from collections.abc import Mapping, Sequence
-from importlib import import_module
 from typing import Any, Literal
 
 import arviz_stats  # noqa: F401  # pylint: disable=unused-import
@@ -17,7 +16,6 @@ from arviz_plots.plots.utils import (
     get_group,
     get_visual_kwargs,
     process_group_variables_coords,
-    set_wrap_layout,
 )
 from arviz_plots.visuals import (
     annotate_xy,
@@ -271,8 +269,6 @@ def plot_ess(
         else:
             backend = plot_collection.backend
 
-    plot_bknd = import_module(f".backend.{backend}", package="arviz_plots")
-
     # set plot collection initialization defaults
     if plot_collection is None:
         pc_kwargs["figure_kwargs"] = pc_kwargs.get("figure_kwargs", {}).copy()
@@ -292,7 +288,6 @@ def plot_ess(
             pc_kwargs["aes"].setdefault("x", ["model"])
         aux_dim_list = [dim for dim in pc_kwargs["cols"] if dim != "__variable__"]
 
-        pc_kwargs = set_wrap_layout(pc_kwargs, plot_bknd, distribution)
         pc_kwargs["figure_kwargs"].setdefault("sharex", True)
         pc_kwargs["figure_kwargs"].setdefault("sharey", True)
         plot_collection = PlotCollection.wrap(

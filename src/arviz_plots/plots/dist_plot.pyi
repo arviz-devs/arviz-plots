@@ -19,7 +19,6 @@ from arviz_plots.plots.utils import (
     filter_aes_full,
     get_visual_kwargs,
     process_group_variables_coords,
-    set_wrap_layout,
 )
 from arviz_plots.visuals import (
     ecdf_line,

@@ -1,7 +1,6 @@
 """Pair focus plot code."""
 
 from collections.abc import Mapping, Sequence
-from importlib import import_module
 from typing import Any, Literal
 
 import numpy as np
@@ -18,7 +17,6 @@ from arviz_plots.plots.utils import (
     get_group,
     get_visual_kwargs,
     process_group_variables_coords,
-    set_wrap_layout,
     split_stat_kwargs,
 )
 from arviz_plots.visuals import hexbin, histogram2d, labelled_x, labelled_y, scatter_x, scatter_xy
@@ -176,13 +174,11 @@ def plot_pair_focus(
     if len(dims_y) > 0:
         raise ValueError(f"focus variable has unexpected dimensions: {dims_y}.")
 
-    plot_bknd = import_module(f".backend.{backend}", package="arviz_plots")
     if plot_collection is None:
         pc_kwargs.setdefault(
             "cols", ["__variable__"] + [dim for dim in distribution.dims if dim not in sample_dims]
         )
         pc_kwargs["figure_kwargs"] = pc_kwargs.get("figure_kwargs", {}).copy()
-        pc_kwargs = set_wrap_layout(pc_kwargs, plot_bknd, distribution)
         pc_kwargs["aes"] = pc_kwargs.get("aes", {}).copy()
         if "chain" in distribution:
             pc_kwargs["aes"].setdefault("overlay", ["chain"])

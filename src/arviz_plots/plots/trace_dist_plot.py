@@ -18,7 +18,6 @@ from arviz_plots.plots.utils import (
     get_group,
     get_visual_kwargs,
     process_group_variables_coords,
-    set_grid_layout,
 )
 from arviz_plots.visuals import labelled_x, labelled_y, ticklabel_props, trace_rug
 
@@ -253,8 +252,6 @@ def plot_trace_dist(
         elif "chain" in distribution.dims:
             pc_kwargs["aes"].setdefault("color", ["chain"])
             pc_kwargs["aes"].setdefault("overlay", ["chain"])
-
-        pc_kwargs = set_grid_layout(pc_kwargs, plot_bknd, distribution, num_cols=2)
 
         plot_collection = PlotCollection.grid(
             distribution.expand_dims(column=2).assign_coords(column=["dist", "trace"]),
