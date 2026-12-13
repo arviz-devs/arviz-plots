@@ -5,7 +5,6 @@ import numpy as np
 import pytest
 import xarray as xr
 
-import arviz_plots.backend.none as none_backend
 from arviz_plots import PlotCollection
 from arviz_plots.plots.utils import (
     annotate_bin_text,
@@ -15,8 +14,6 @@ from arviz_plots.plots.utils import (
     get_group,
     get_visual_kwargs,
     process_group_variables_coords,
-    set_grid_layout,
-    set_wrap_layout,
 )
 
 
@@ -201,39 +198,6 @@ class TestUtils:
         assert artist_aes == {}
         assert "color" in ignore_aes
         assert artist_dims == sample_dims
-
-    # --- Tests for set_wrap_layout ---
-
-    def test_set_wrap_layout(self, datatree):
-        """Test set_wrap_layout sets figsize correctly for wrapping columns."""
-        ds = datatree["posterior"].dataset
-        pc_kwargs = {
-            "figure_kwargs": {},
-            "cols": ["chain"],
-            "col_wrap": 2,
-        }
-
-        result = set_wrap_layout(pc_kwargs, none_backend, ds)
-
-        assert result["figure_kwargs"]["figsize"] is not None
-        assert result["figure_kwargs"]["figsize_units"] == "dots"
-        assert result["col_wrap"] == 2
-
-    # --- Tests for set_grid_layout ---
-
-    def test_set_grid_layout(self, datatree):
-        """Test set_grid_layout sets figsize for explicit grid."""
-        ds = datatree["posterior"].dataset
-        pc_kwargs = {
-            "figure_kwargs": {},
-            "cols": ["chain"],
-            "rows": [],
-        }
-
-        result = set_grid_layout(pc_kwargs, none_backend, ds)
-
-        assert result["figure_kwargs"]["figsize"] is not None
-        assert result["figure_kwargs"]["figsize_units"] == "dots"
 
     # --- Tests for format_coords_as_labels ---
 

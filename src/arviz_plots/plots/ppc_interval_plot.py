@@ -19,7 +19,6 @@ from arviz_plots.plots.utils import (
     filter_aes,
     get_visual_kwargs,
     process_group_variables_coords,
-    set_wrap_layout,
 )
 from arviz_plots.visuals import ci_bound_y, labelled_title, labelled_x, labelled_y, point_y
 
@@ -257,8 +256,6 @@ def _plot_interval(
 
         pc_kwargs["aes"] = pc_kwargs.get("aes", {}).copy()
         pc_kwargs.setdefault("cols", "__variable__")
-
-        pc_kwargs = set_wrap_layout(pc_kwargs, plot_bknd, ds_predictive)
 
         plot_collection = PlotCollection.wrap(
             ds_predictive,

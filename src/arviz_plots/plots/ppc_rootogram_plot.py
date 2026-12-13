@@ -1,7 +1,6 @@
 """Plot ppc rootogram for discrete (count) data."""
 
 from collections.abc import Mapping, Sequence
-from importlib import import_module
 from typing import Any, Literal
 
 from arviz_base import rcParams
@@ -20,7 +19,6 @@ from arviz_plots.plots.utils import (
     filter_aes,
     get_visual_kwargs,
     process_group_variables_coords,
-    set_wrap_layout,
 )
 from arviz_plots.plots.utils_plot_types import raise_if_continuous
 from arviz_plots.visuals import (
@@ -201,15 +199,11 @@ def plot_ppc_rootogram(
 
     predictive_ds = point_interval_unique(predictive_dist, ci_prob, point_estimate)
 
-    plot_bknd = import_module(f".backend.{backend}", package="arviz_plots")
-
     if plot_collection is None:
         pc_kwargs["figure_kwargs"] = pc_kwargs.get("figure_kwargs", {}).copy()
 
         pc_kwargs["aes"] = pc_kwargs.get("aes", {}).copy()
         pc_kwargs.setdefault("cols", "__variable__")
-
-        pc_kwargs = set_wrap_layout(pc_kwargs, plot_bknd, predictive_ds)
 
         plot_collection = PlotCollection.wrap(
             predictive_ds,

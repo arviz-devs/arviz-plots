@@ -227,6 +227,16 @@ def init_plotting_grid(
         return fig, ax_ary
 
     plot_bknd = import_module(f".backend.{backend}", package="arviz_plots")
+    figure_kwargs = figure_kwargs.copy()
+    if figure_kwargs.get("figsize", None) is None:
+        figsize_units = figure_kwargs.get("figsize_units", "inches")
+        figure_kwargs["figsize"] = plot_bknd.scale_fig_size(
+            None,
+            rows=n_rows,
+            cols=n_cols,
+            figsize_units=figsize_units,
+        )
+        figure_kwargs["figsize_units"] = "dots"
     fig, ax_ary = plot_bknd.create_plotting_grid(
         n_plots,
         n_rows,

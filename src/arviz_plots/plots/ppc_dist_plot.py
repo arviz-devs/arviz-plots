@@ -9,7 +9,7 @@ from arviz_base.validate import validate_dict_argument
 
 from arviz_plots.plot_collection import PlotCollection
 from arviz_plots.plots.dist_plot import plot_dist
-from arviz_plots.plots.utils import get_visual_kwargs, set_wrap_layout
+from arviz_plots.plots.utils import get_visual_kwargs
 from arviz_plots.plots.utils_ppc import prepare_ppc_dist_data
 
 
@@ -187,8 +187,6 @@ def plot_ppc_dist(
         pc_kwargs["aes"] = pc_kwargs.get("aes", {}).copy()
         pc_kwargs["aes"].setdefault("overlay_ppc", ["sample"])
         pc_kwargs.setdefault("cols", "__variable__")
-
-        pc_kwargs = set_wrap_layout(pc_kwargs, plot_bknd, predictive_dist)
 
         plot_collection = PlotCollection.wrap(
             predictive_dist,

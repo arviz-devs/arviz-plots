@@ -1,7 +1,6 @@
 """Energy plot code."""
 
 from collections.abc import Mapping, Sequence
-from importlib import import_module
 from typing import Any, Literal
 
 import numpy as np
@@ -11,7 +10,7 @@ from arviz_base.validate import validate_dict_argument, validate_sample_dims
 
 from arviz_plots.plot_collection import PlotCollection
 from arviz_plots.plots.dist_plot import plot_dist
-from arviz_plots.plots.utils import filter_aes, get_visual_kwargs, set_grid_layout
+from arviz_plots.plots.utils import filter_aes, get_visual_kwargs
 from arviz_plots.visuals import labelled_title, labelled_y, scatter_xy, vline
 
 
@@ -149,22 +148,18 @@ def plot_energy(
 
     if backend is None:
         backend = rcParams["plot.backend"]
-    plot_bknd = import_module(f".backend.{backend}", package="arviz_plots")
 
     if plot_collection is None:
         pc_kwargs["figure_kwargs"] = pc_kwargs.get("figure_kwargs", {}).copy()
         if show_bfmi:
             new_ds = energy_ds.expand_dims(column=2).assign_coords(column=["bfmi", "energy"])
             pc_kwargs["figure_kwargs"].setdefault("width_ratios", [1, 3])
-            num_cols = 2
         else:
             new_ds = energy_ds.expand_dims(column=1).assign_coords(column=["energy"])
-            num_cols = 1
 
         pc_kwargs["aes"] = pc_kwargs.get("aes", {}).copy()
         pc_kwargs.setdefault("cols", ["column"])
         pc_kwargs["aes"].setdefault("color", ["energy"])
-        pc_kwargs = set_grid_layout(pc_kwargs, plot_bknd, new_ds, num_cols=num_cols, num_rows=1)
 
         plot_collection = PlotCollection.grid(
             new_ds,

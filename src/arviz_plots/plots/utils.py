@@ -12,7 +12,7 @@ from arviz_base.labels import BaseLabeller
 from arviz_base.utils import _var_names
 from arviz_stats import ecdf, histogram, kde, qds
 
-from arviz_plots.plot_collection import concat_model_dict, process_facet_dims
+from arviz_plots.plot_collection import concat_model_dict
 from arviz_plots.visuals import annotate_xy, hline, hspan, vline, vspan
 
 
@@ -195,79 +195,6 @@ def filter_aes_full(pc, aes_by_visuals, visual, sample_dims):
     _, all_loop_dims = pc.update_aes(ignore_aes=ignore_aes)
     reduce_dims = [dim for dim in sample_dims if dim not in all_loop_dims]
     return reduce_dims, all_loop_dims, artist_aes, ignore_aes
-
-
-def set_wrap_layout(pc_kwargs, plot_bknd, ds):
-    """Set the figure size and handle column wrapping.
-
-    Parameters
-    ----------
-    pc_kwargs : dict
-        Plot collection kwargs
-    plot_bknd : str
-        Backend for plotting
-    ds : Dataset
-        Dataset to be plotted
-    """
-    figsize = pc_kwargs["figure_kwargs"].get("figsize", None)
-    figsize_units = pc_kwargs["figure_kwargs"].get("figsize_units", "inches")
-    pc_kwargs.setdefault("col_wrap", 4)
-    col_wrap = pc_kwargs["col_wrap"]
-    if figsize is None:
-        num_plots = process_facet_dims(ds, pc_kwargs["cols"])[0]
-        if num_plots < col_wrap:
-            cols = num_plots
-            rows = 1
-        else:
-            div_mod = divmod(num_plots, col_wrap)
-            rows = div_mod[0] + (div_mod[1] != 0)
-            cols = col_wrap
-        figsize = plot_bknd.scale_fig_size(
-            figsize,
-            rows=rows,
-            cols=cols,
-            figsize_units=figsize_units,
-        )
-        figsize_units = "dots"
-
-    pc_kwargs["figure_kwargs"]["figsize"] = figsize
-    pc_kwargs["figure_kwargs"]["figsize_units"] = figsize_units
-    return pc_kwargs
-
-
-def set_grid_layout(pc_kwargs, plot_bknd, ds, num_rows=None, num_cols=None):
-    """Set the figure size for the given number of rows and columns.
-
-    Parameters
-    ----------
-    pc_kwargs : dict
-        Plot collection kwargs
-    plot_bknd : str
-        Backend for plotting
-    ds : Dataset
-        Dataset to be plotted
-    num_rows, num_cols : int, optional
-        Take the number of rows or columns as the provided one irrespective
-        of pc_kwargs
-    """
-    figsize = pc_kwargs["figure_kwargs"].get("figsize", None)
-    figsize_units = pc_kwargs["figure_kwargs"].get("figsize_units", "inches")
-    if figsize is None:
-        if num_cols is None:
-            num_cols = process_facet_dims(ds, pc_kwargs["cols"])[0]
-        if num_rows is None:
-            num_rows = process_facet_dims(ds, pc_kwargs["rows"])[0]
-        figsize = plot_bknd.scale_fig_size(
-            figsize,
-            rows=num_rows,
-            cols=num_cols,
-            figsize_units=figsize_units,
-        )
-        figsize_units = "dots"
-
-    pc_kwargs["figure_kwargs"]["figsize"] = figsize
-    pc_kwargs["figure_kwargs"]["figsize_units"] = figsize_units
-    return pc_kwargs
 
 
 def _compute_func_da(func, da, active_dims, reduce_dims, kwargs=None):

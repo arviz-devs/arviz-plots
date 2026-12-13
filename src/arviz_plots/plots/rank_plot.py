@@ -2,7 +2,6 @@
 
 import warnings
 from collections.abc import Mapping, Sequence
-from importlib import import_module
 from typing import Any, Literal
 
 import numpy as np
@@ -21,7 +20,6 @@ from arviz_plots.plots.utils import (
     filter_aes_full,
     get_visual_kwargs,
     process_group_variables_coords,
-    set_wrap_layout,
     warn_low_ess,
 )
 from arviz_plots.visuals import (
@@ -227,8 +225,6 @@ def plot_rank(
     actual_max = np.max(np.abs(dt_ecdf.sel(plot_axis="y").to_dataarray())).item()
     epsilon = max(expected_max, actual_max)
 
-    plot_bknd = import_module(f".backend.{backend}", package="arviz_plots")
-
     if plot_collection is None:
         pc_kwargs["figure_kwargs"] = pc_kwargs.get("figure_kwargs", {}).copy()
         pc_kwargs["aes"] = pc_kwargs.get("aes", {}).copy()
@@ -240,7 +236,6 @@ def plot_rank(
             pc_kwargs["aes"].setdefault("color", ["chain"])
             pc_kwargs["aes"].setdefault("overlay", ["chain"])
 
-        pc_kwargs = set_wrap_layout(pc_kwargs, plot_bknd, dt_ranks_rel)
         pc_kwargs["figure_kwargs"].setdefault("sharex", True)
         plot_collection = PlotCollection.wrap(
             dt_ranks_rel,
