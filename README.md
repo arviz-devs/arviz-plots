@@ -94,3 +94,6 @@ ArviZ is a non-profit project under NumFOCUS umbrella. If you want to support Ar
 [![NumFOCUS](https://raw.githubusercontent.com/arviz-devs/arviz-project/refs/heads/main/sphinx/NumFocus.png)](https://numfocus.org)
 
 [The ArviZ project website](https://www.arviz.org/en/latest/sponsors_partners.html) has more information about each sponsor and the support they provide.
+
+## Google Summer of Code
+ArviZ is not participating in GSoC 2027
