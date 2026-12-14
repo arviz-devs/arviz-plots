@@ -4,6 +4,7 @@
 import numpy as np
 import pytest
 import xarray as xr
+from arviz_base import rc_context
 from arviz_base.labels import MapLabeller
 
 from arviz_plots import (
@@ -1106,6 +1107,44 @@ class TestPlots:  # pylint: disable=too-many-public-methods
         assert "/overlay_ppc" in pc.aes.groups
         assert "y" in pc.viz["predictive_dist"]
         assert "y" in pc.viz["observed_dist"]
+
+    @pytest.mark.filterwarnings("ignore:This diagnostic uses the `observed_data` group")
+    @pytest.mark.parametrize("show_observed_as", ["none", "summary", "full"])
+    @pytest.mark.parametrize(
+        "plot_func, fixture, kwargs, full_visual, has_summary",
+        [
+            (plot_ppc_dist, "datatree", {}, "observed_dist", True),
+            (plot_ppc_dist_pit, "datatree", {}, "observed_dist", True),
+            (plot_ppc_rootogram, "datatree3", {}, "observed_markers", True),
+            (plot_ppc_interval, "datatree", {}, "observed_markers", False),
+            (plot_ppc_tstat, "datatree", {}, "observed_tstat", False),
+            (plot_ppc_censored, "datatree_censored", {"var_names": "time"}, "observed_km", False),
+        ],
+    )
+    def test_plot_ppc_prior_observed(
+        self,
+        request,
+        plot_func,
+        fixture,
+        kwargs,
+        full_visual,
+        has_summary,
+        show_observed_as,
+        backend,
+    ):
+        dt = request.getfixturevalue(fixture).copy()
+        if "prior_predictive" not in dt.children:
+            dt["prior_predictive"] = dt["posterior_predictive"]
+        with rc_context({"plot.prior_predictive_observed": show_observed_as}):
+            pc = plot_func(dt, group="prior_predictive", backend=backend, **kwargs)
+        summary_visuals = {"observed_interval", "observed_point"}
+        if show_observed_as == "none":
+            expected = set()
+        elif show_observed_as == "summary" and has_summary:
+            expected = summary_visuals
+        else:
+            expected = {full_visual}
+        assert summary_visuals.union({full_visual}).intersection(pc.viz.children) == expected
 
     @pytest.mark.parametrize("kind", ["kde", "ecdf"])
     def test_plot_ppc_dist_groupby(self, datatree, kind, backend):

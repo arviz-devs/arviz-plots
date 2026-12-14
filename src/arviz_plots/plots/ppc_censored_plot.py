@@ -16,6 +16,7 @@ from arviz_plots.plots.utils import (
     process_group_variables_coords,
     set_wrap_layout,
 )
+from arviz_plots.plots.utils_ppc import get_show_observed_as
 from arviz_plots.visuals import ecdf_line, labelled_title, labelled_x, labelled_y
 
 
@@ -105,6 +106,11 @@ def plot_ppc_censored(
         * xlabel -> passed to :func:`~arviz_plots.visuals.labelled_x`
         * ylabel -> passed to :func:`~arviz_plots.visuals.labelled_y`
         * title -> passed to :func:`~arviz_plots.visuals.labelled_title`
+
+        If group is "prior_predictive", observed_km is plotted unless
+        ``rcParams["plot.prior_predictive_observed"]`` is "none". Currently, this
+        plot has no "summary" option for the observed data, thus both "summary"
+        and "full" shows observed_km.
 
     **pc_kwargs
         Additional arguments passed to PlotCollection.
@@ -212,7 +218,9 @@ def plot_ppc_censored(
     observed_km_kwargs = get_visual_kwargs(
         visuals,
         "observed_km",
-        False if group == "prior_predictive" or observed_dist is None else None,
+        False
+        if get_show_observed_as(group, summary=False) == "none" or observed_dist is None
+        else None,
     )
     if observed_km_kwargs is not False:
         _, observed_aes, observed_ignore = filter_aes(

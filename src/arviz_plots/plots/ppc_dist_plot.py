@@ -10,7 +10,11 @@ from arviz_base.validate import validate_dict_argument
 from arviz_plots.plot_collection import PlotCollection
 from arviz_plots.plots.dist_plot import plot_dist
 from arviz_plots.plots.utils import get_visual_kwargs, set_wrap_layout
-from arviz_plots.plots.utils_ppc import prepare_ppc_dist_data
+from arviz_plots.plots.utils_ppc import (
+    get_show_observed_as,
+    plot_observed_summary,
+    prepare_ppc_dist_data,
+)
 
 
 def plot_ppc_dist(
@@ -27,14 +31,23 @@ def plot_ppc_dist(
     backend=None,
     labeller=None,
     aes_by_visuals: Mapping[
-        Literal["predictive_dist", "observed_dist", "title"], Sequence[str]
+        Literal["predictive_dist", "observed_dist", "observed_interval", "observed_point", "title"],
+        Sequence[str],
     ] = None,
     visuals: Mapping[
-        Literal["predictive_dist", "observed_dist", "title", "remove_axis"],
+        Literal[
+            "predictive_dist",
+            "observed_dist",
+            "observed_interval",
+            "observed_point",
+            "title",
+            "remove_axis",
+        ],
         Mapping[str, Any] | bool,
     ] = None,
     stats: Mapping[
-        Literal["predictive_dist", "observed_dist"], Mapping[str, Any] | xr.Dataset
+        Literal["predictive_dist", "observed_dist", "observed_interval", "observed_point"],
+        Mapping[str, Any] | xr.Dataset,
     ] = None,
     **pc_kwargs,
 ):
@@ -95,16 +108,26 @@ def plot_ppc_dist(
           * "hist" -> passed to :func: `~arviz_plots.visuals.step_hist`
           * "dot" -> passed to :func:`~arviz_plots.visuals.scatter_xy`
 
+        * observed_interval -> passed to :func:`~arviz_plots.visuals.line_x`
+        * observed_point -> passed to :func:`~arviz_plots.visuals.scatter_x`
         * title -> passed to :func:`~arviz_plots.visuals.labelled_title`
         * remove_axis -> not passed anywhere, can only be ``False`` to skip calling this function
 
-        observed_dist defaults to False, no observed data is plotted, if group is
-        "prior_predictive".
+        If group is "posterior_predictive", observed_dist is plotted and observed_interval
+        and observed_point default to False. If group is "prior_predictive", which of them
+        are plotted is set by ``rcParams["plot.prior_predictive_observed"]``:
+        "none" plots none of them, "summary" plots observed_interval and observed_point,
+        and "full" plots observed_dist.
 
     stats : mapping, optional
         Valid keys are:
 
         * predictive_dist, observed_dist -> passed to kde, ecdf, ...
+        * observed_interval -> passed to :func:`~arviz_stats.eti` or :func:`~arviz_stats.hdi`,
+          depending on ``rcParams["stats.ci_kind"]``. The probability is
+          ``rcParams["stats.ci_prob"]``.
+        * observed_point -> passed to mean, median or mode,
+          depending on ``rcParams["stats.point_estimate"]``.
 
     **pc_kwargs
         Passed to :meth:`~arviz_plots.PlotCollection.wrap`
@@ -217,7 +240,7 @@ def plot_ppc_dist(
         pred_aes_by_visuals = {
             k.replace("predictive_", ""): v
             for k, v in aes_by_visuals.items()
-            if k != "observed_dist"
+            if not k.startswith("observed_")
         }
 
         plot_collection = plot_dist(
@@ -234,11 +257,11 @@ def plot_ppc_dist(
         if plot_collection.coords is None:
             plot_collection.rename_visuals(dist="predictive_dist")
 
-    # Plot the observed density
+    # Plot the observed data, as a distribution and/or as a point interval
+    show_observed_as = get_show_observed_as(group)
     observed_density_kwargs = get_visual_kwargs(
-        visuals, "observed_dist", False if group == "prior_predictive" else None
+        visuals, "observed_dist", None if show_observed_as == "full" else False
     )
-
     if observed_density_kwargs is not False:
         observed_density_kwargs.setdefault("color", "B1")
         observed_visuals = {
@@ -265,5 +288,14 @@ def plot_ppc_dist(
         )
         if plot_collection.coords is None:
             plot_collection.rename_visuals(dist="observed_dist")
+
+    plot_collection = plot_observed_summary(
+        plot_collection,
+        observed_dist,
+        show_observed_as=show_observed_as,
+        visuals=visuals,
+        aes_by_visuals=aes_by_visuals,
+        stats=stats,
+    )
 
     return plot_collection
