@@ -4,6 +4,7 @@
 import numpy as np
 import pytest
 import xarray as xr
+from arviz_base import extract
 from arviz_base.labels import MapLabeller
 
 from arviz_plots import (
@@ -139,6 +140,27 @@ def test_plot_trace_axes(datatree):
     assert len(ax_trace.get_lines()) == 4
     assert not ax_custom.get_lines()
     plt.close(fig)
+
+
+@pytest.mark.parametrize(
+    ("plot", "visual", "data"),
+    [
+        (plot_ppc_dist, "predictive_dist", "datatree"),
+        (plot_ppc_tstat, "dist", "datatree"),
+        (plot_ppc_dist_pit, "ecdf_lines", "datatree"),
+        (plot_ppc_pit, "ecdf_lines", "datatree"),
+        (plot_ppc_rootogram, "predictive_markers", "datatree3"),
+    ],
+)
+def test_plot_ppc_stacked_sample_dim(request, plot, visual, data):
+    # e.g. the output of arviz_base.extract or arviz_stats.weight_predictions
+    datatree = request.getfixturevalue(data)
+    stacked = datatree.copy()
+    stacked["posterior_predictive"] = extract(
+        datatree, group="posterior_predictive", keep_dataset=True
+    )
+    pc = plot(stacked, sample_dims=["sample"], backend="none")
+    assert "y" in pc.viz[visual]
 
 
 @pytest.mark.parametrize("backend", ["matplotlib", "bokeh", "plotly", "none"])

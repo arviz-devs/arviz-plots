@@ -13,6 +13,17 @@ from arviz_plots.plots.utils import process_group_variables_coords
 from arviz_plots.plots.utils_plot_types import warn_if_discrete
 
 
+def stack_sample_dims(data, sample_dims):
+    """Combine `sample_dims` into a single ``sample`` dimension.
+
+    A single sample dimension is renamed instead, as stacking fails when it is already
+    called ``sample`` (e.g. the output of :func:`arviz_base.extract`).
+    """
+    if len(sample_dims) == 1:
+        return data.rename({sample_dims[0]: "sample"}) if sample_dims[0] != "sample" else data
+    return data.stack(sample=sample_dims)
+
+
 def prepare_ppc_dist_data(
     dt,
     *,
@@ -79,7 +90,7 @@ def prepare_ppc_dist_data(
 
     rng = np.random.default_rng(4214)
     pp_sample_ix = rng.choice(n_pp_samples, size=num_samples, replace=False)
-    predictive_dist_sub = predictive_dist.stack(sample=sample_dims).isel(sample=pp_sample_ix)
+    predictive_dist_sub = stack_sample_dims(predictive_dist, sample_dims).isel(sample=pp_sample_ix)
 
     return plot_bknd, pp_dims, sample_dims, predictive_dist, predictive_dist_sub, observed_dist
 

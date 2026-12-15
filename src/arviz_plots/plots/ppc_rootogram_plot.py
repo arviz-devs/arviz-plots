@@ -199,7 +199,9 @@ def plot_ppc_rootogram(
     warn_if_binary(observed_dist, predictive_dist)
     raise_if_continuous(observed_dist, predictive_dist)
 
-    predictive_ds = point_interval_unique(predictive_dist, ci_prob, point_estimate)
+    predictive_ds = point_interval_unique(
+        predictive_dist, ci_prob, point_estimate, sample_dims=sample_dims
+    )
 
     plot_bknd = import_module(f".backend.{backend}", package="arviz_plots")
 
