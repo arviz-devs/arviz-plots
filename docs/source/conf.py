@@ -12,7 +12,7 @@ author = _metadata["Author-email"].split("<", 1)[0].strip()
 copyright = f"2022-2026, {author}"
 
 version = _metadata["Version"]
-if os.environ.get("READTHEDOCS", False):
+if os.environ.get("READTHEDOCS"):
     rtd_version = os.environ.get("READTHEDOCS_VERSION", "")
     if "." not in rtd_version and rtd_version.lower() != "stable":
         version = "dev"
@@ -36,7 +36,7 @@ exclude_patterns = [
     "**/*.part.rst",
     "**/*.part.md",
 ]
-skip_gallery = os.environ.get("ARVIZDOCS_NOGALLERY", False)
+skip_gallery = os.environ.get("ARVIZDOCS_NOGALLERY")
 
 extensions = [
     "sphinx.ext.intersphinx",
