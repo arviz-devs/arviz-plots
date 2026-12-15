@@ -6,7 +6,7 @@ import os
 import numpy as np
 import pytest
 
-if os.environ.get("ARVIZ_REQUIRE_ALL_DEPS", False):
+if os.environ.get("ARVIZ_REQUIRE_ALL_DEPS"):
     import matplotlib  # noqa: F401  # pylint: disable=unused-import
 else:
     pytest.importorskip("matplotlib")
