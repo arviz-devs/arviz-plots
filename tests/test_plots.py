@@ -4,7 +4,9 @@
 import numpy as np
 import pytest
 import xarray as xr
+from arviz_base import from_dict
 from arviz_base.labels import MapLabeller
+from scipy.stats import circmean
 
 from arviz_plots import (
     PlotCollection,
@@ -301,6 +303,32 @@ class TestPlots:  # pylint: disable=too-many-public-methods
         assert "dist" in pc.viz.children
         assert all("hierarchy" not in pc.viz[visual]["mu"].dims for visual in visuals)
         assert all("hierarchy" in pc.viz[visual]["theta"].dims for visual in visuals)
+
+    def test_plot_dist_circular(self, backend):
+        rng = np.random.default_rng(0)
+        theta = rng.vonmises(np.pi, 4, size=(4, 500))
+        dt = from_dict({"posterior": {"theta": theta, "mu": rng.normal(size=(4, 500))}})
+        pc = plot_dist(dt, backend=backend, circ_var_names="theta")
+        assert "theta" in pc.viz["credible_interval"].data_vars
+        if backend == "none":
+            # circular mean, compared with scipy; the linear mean is near 0
+            point = pc.viz["point_estimate"]["theta"].item()["x"][0]
+            assert np.cos(point - circmean(theta, low=-np.pi, high=np.pi)) > 1 - 1e-8
+            # the interval goes through ±π, so it is drawn as two segments
+            ci = pc.viz["credible_interval"]["theta"].item()["x"]
+            assert np.isnan(ci).sum() == 1
+            assert ci[1] == np.pi and ci[3] == -np.pi
+            # the KDE wraps around, so both ends have the same density
+            dens = pc.viz["dist"]["theta"].item()["y"]
+            assert dens[0] == pytest.approx(dens[-1], rel=0.05)
+
+    def test_plot_dist_circular_unsupported(self, backend):
+        rng = np.random.default_rng(0)
+        dt = from_dict({"posterior": {"theta": rng.vonmises(0, 4, size=(4, 100))}})
+        with pytest.raises(ValueError, match="kind='kde'"):
+            plot_dist(dt, backend=backend, kind="hist", circ_var_names="theta")
+        with pytest.raises(ValueError, match="point_estimate='mean'"):
+            plot_dist(dt, backend=backend, point_estimate="median", circ_var_names="theta")
 
     @pytest.mark.parametrize("kind", ["kde", "hist", "ecdf"])
     def test_plot_dist_dataarray(self, datatree, backend, kind):
