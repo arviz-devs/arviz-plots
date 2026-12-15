@@ -867,7 +867,7 @@ def xlim(lims, target, **artist_kws):
 
 def ylim(lims, target, **artist_kws):
     """Interface to bokeh for setting limits for the y axis."""
-    target.y_range = Range1d(*lims, **artist_kws)
+    target.y_range.update(start=lims[0], end=lims[1], **artist_kws)
 
 
 @expand_aesthetic_aliases
