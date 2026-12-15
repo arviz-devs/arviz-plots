@@ -18,6 +18,7 @@ from arviz_plots.plots.utils import (
     process_group_variables_coords,
     set_wrap_layout,
 )
+from arviz_plots.plots.utils_ppc import stack_sample_dims
 from arviz_plots.visuals import scatter_x
 
 
@@ -242,7 +243,7 @@ def plot_ppc_tstat(
         visuals, "observed_tstat", False if group == "prior_predictive" else None
     )
 
-    predictive_dist = predictive_dist.stack(sample=sample_dims)
+    predictive_dist = stack_sample_dims(predictive_dist, sample_dims)
     reduce_dim = [dim for dim in predictive_dist.dims if dim != "sample"]
     if t_stat in ["mean", "median", "std", "var", "min", "max"]:
         predictive_dist = getattr(predictive_dist, t_stat)(dim=reduce_dim)
