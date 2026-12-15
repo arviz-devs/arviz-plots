@@ -339,6 +339,13 @@ def plot_forest(
         y_ds = y_ds.max().to_dataarray().max() - add_factor - y_ds - shift
         plot_collection.update_aes_from_dataset("y", y_ds)
 
+        y_limits = (
+            y_ds.min().to_dataarray().min().item() - 0.5,
+            y_ds.max().to_dataarray().max().item() + 0.5,
+        )
+        for column in pc_data.column.values:
+            plot_bknd.ylim(y_limits, plot_collection.get_target(None, {"column": column}))
+
     aes_by_visuals.setdefault("credible_interval", plot_collection.aes_set.difference({"alpha"}))
     aes_by_visuals.setdefault("point_estimate", plot_collection.aes_set.difference({"alpha"}))
     aes_by_visuals["labels"] = {"overlay"}.union(aes_by_visuals.get("labels", {}))
