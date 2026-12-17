@@ -1326,8 +1326,6 @@ class TestPlots:  # pylint: disable=too-many-public-methods
         mapping = pc.aes["linestyle"].to_dataset()["mapping"]
         assert "component_group" in mapping.dims
         assert "alpha" in mapping.dims
-        # With extreme alphas (0.1, 10.0), alpha=0.1 has high pareto k and should be dashed
-        # whereas alpha=1.0 has base weights and should be solid
         assert mapping.sel(component_group="prior", alpha=0.1) != mapping.sel(
             component_group="prior", alpha=1.0
         )
