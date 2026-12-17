@@ -8,7 +8,7 @@ import pytest
 import xarray as xr
 from numpy.testing import assert_array_equal
 
-if os.environ.get("ARVIZ_REQUIRE_ALL_DEPS", False):
+if os.environ.get("ARVIZ_REQUIRE_ALL_DEPS"):
     import plotly  # noqa: F401  # pylint: disable=unused-import
 else:
     pytest.importorskip("plotly")

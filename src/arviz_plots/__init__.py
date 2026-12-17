@@ -29,7 +29,7 @@ if not logging.root.handlers:
 
 # add ArviZ's styles to matplotlib's styles
 try:
-    from matplotlib.pyplot import style as mplstyle
+    from matplotlib import style as mplstyle
     from matplotlib.colors import LinearSegmentedColormap
     import matplotlib as mpl
 
