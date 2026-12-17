@@ -1285,6 +1285,7 @@ class TestPlots:  # pylint: disable=too-many-public-methods
         )
         assert set(pc.viz["legend"].data_vars) == {"group"}
 
+    @pytest.mark.filterwarnings("ignore:Estimated shape parameter of Pareto")
     def test_plot_psense_dist(self, datatree, backend):
         pc = plot_psense_dist(datatree, backend=backend)
         assert "figure" in pc.viz.data_vars
@@ -1297,6 +1298,7 @@ class TestPlots:  # pylint: disable=too-many-public-methods
         assert "alpha" in pc.viz["credible_interval"]["mu"].dims
         assert "hierarchy" in pc.viz["credible_interval"]["theta"].dims
 
+    @pytest.mark.filterwarnings("ignore:Estimated shape parameter of Pareto")
     @pytest.mark.parametrize("plot", [plot_prior_posterior, plot_psense_dist])
     def test_legend_visuals(self, datatree, backend, plot):
         pc = plot(datatree, backend=backend, visuals={"legend": {"title": "Custom"}})
@@ -1304,6 +1306,7 @@ class TestPlots:  # pylint: disable=too-many-public-methods
         pc = plot(datatree, backend=backend, visuals={"legend": False})
         assert "legend" not in pc.viz.children
 
+    @pytest.mark.filterwarnings("ignore:Estimated shape parameter of Pareto")
     def test_plot_psense_dist_sample(self, datatree_sample, backend):
         pc = plot_psense_dist(datatree_sample, backend=backend, sample_dims="sample")
         assert "figure" in pc.viz.data_vars
@@ -1315,6 +1318,48 @@ class TestPlots:  # pylint: disable=too-many-public-methods
         assert "component_group" in pc.viz["credible_interval"]["mu"].dims
         assert "alpha" in pc.viz["credible_interval"]["mu"].dims
         assert "hierarchy" in pc.viz["credible_interval"]["theta"].dims
+
+    @pytest.mark.parametrize("kind, aes_key", [("kde", "linestyle"), ("dot", "marker")])
+    def test_plot_psense_dist_pareto_k_highlight(
+        self, datatree, backend, monkeypatch, kind, aes_key
+    ):
+        weights = datatree.posterior["mu"]
+        k_values = {"prior": (0.9, 0.1), "likelihood": (0.2, 0.3)}
+        monkeypatch.setattr(
+            "arviz_plots.plots.psense_dist_plot._get_power_scale_weights",
+            lambda *args, group, **kwargs: (weights, weights, *k_values[group]),
+        )
+        with pytest.warns(UserWarning, match="Estimated shape parameter of Pareto"):
+            pc = plot_psense_dist(datatree, var_names=["mu"], kind=kind, backend=backend)
+        mapping = pc.aes[aes_key]["mapping"]
+        default = mapping.sel(component_group="prior", alpha=1).item()
+        highlighted = (mapping != default).transpose("component_group", "alpha")
+        assert highlighted.sel(component_group="prior").values.tolist() == [True, False, False]
+        assert not highlighted.sel(component_group="likelihood").any()
+        if backend == "none":
+            dist = pc.viz["dist"]["mu"]
+            for group in ("prior", "likelihood"):
+                for alpha in mapping.alpha.values:
+                    sel = {"component_group": group, "alpha": alpha}
+                    assert dist.sel(sel).item()[aes_key] == mapping.sel(sel).item()
+
+    @pytest.mark.filterwarnings("ignore:Estimated shape parameter of Pareto")
+    @pytest.mark.parametrize("kind", ["kde", "dot"])
+    def test_plot_psense_dist_custom_aes(self, datatree, backend, kind):
+        pc = plot_psense_dist(
+            datatree,
+            var_names=["mu"],
+            kind=kind,
+            backend=backend,
+            aes={"alpha": ["component_group"]},
+            alpha=[0.2, 0.9],
+        )
+        assert "dist" in pc.viz.children
+        if backend == "none":
+            dist = pc.viz["dist"]["mu"]
+            for group, alpha in (("prior", 0.2), ("likelihood", 0.9)):
+                for visual in dist.sel(component_group=group).values.flatten():
+                    assert visual["alpha"] == alpha
 
     def test_plot_psense_quantities(self, datatree, backend):
         pc = plot_psense_quantities(datatree, backend=backend)

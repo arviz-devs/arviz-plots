@@ -4,6 +4,7 @@ from collections.abc import Mapping, Sequence
 from importlib import import_module
 from typing import Any, Literal
 
+import numpy as np
 from arviz_base import rcParams
 from arviz_base.labels import BaseLabeller
 from arviz_base.validate import (
@@ -11,7 +12,8 @@ from arviz_base.validate import (
     validate_or_use_rcparam,
     validate_sample_dims,
 )
-from arviz_stats.psense import power_scale_dataset
+from arviz_stats.psense import _get_power_scale_weights, power_scale_dataset
+from arviz_stats.utils import _warn_pareto_k
 from xarray import Dataset, concat
 
 from arviz_plots.plot_collection import PlotCollection
@@ -76,6 +78,12 @@ def plot_psense_dist(
     The posterior sensitivity is assessed by power-scaling the prior or likelihood and
     visualizing the resulting changes, using Pareto-smoothed importance sampling to
     avoid refitting as explained in [1]_.
+
+    Dashed lines, or crosses if `kind` is "dot", indicate power-scaled posteriors whose
+    Pareto k estimate is larger than ``min(1 - 1 / log10(S), 0.7)``, with ``S`` the number
+    of posterior draws. For those the importance sampling estimates may be unreliable,
+    and a warning is also emitted. If there is already a mapping for the "linestyle"
+    aesthetic ("marker" if `kind` is "dot"), that mapping is used instead.
 
     Parameters
     ----------
@@ -178,6 +186,7 @@ def plot_psense_dist(
     visuals = validate_dict_argument(visuals, (plot_psense_dist, "visuals"))
     stats = validate_dict_argument(stats, (plot_psense_dist, "stats"))
     sample_dims = validate_sample_dims(sample_dims)
+    raw_sample_dims = sample_dims
 
     if alphas is None:
         alphas = (0.8, 1.25)
@@ -253,6 +262,49 @@ def plot_psense_dist(
         )
 
     visuals.setdefault("point_estimate_text", False)
+
+    prior_w, _, *prior_k = _get_power_scale_weights(
+        dt,
+        alphas=alphas,
+        group="prior",
+        sample_dims=raw_sample_dims,
+        group_var_names=prior_var_names,
+        group_coords=prior_coords,
+    )
+    _, _, *likelihood_k = _get_power_scale_weights(
+        dt,
+        alphas=alphas,
+        group="likelihood",
+        sample_dims=raw_sample_dims,
+        group_var_names=likelihood_var_names,
+        group_coords=likelihood_coords,
+    )
+    pareto_k = np.array([prior_k, likelihood_k], dtype=float)
+    _, good_k = _warn_pareto_k(pareto_k, n_samples=prior_w.size, usage="power_scale")
+
+    # highlight high pareto k with dashed lines, or with crosses if using dots
+    if kind == "dot":
+        k_aes = "marker"
+        good, *_, bad = plot_bknd.get_default_aes("marker", 4, {})
+    else:
+        k_aes = "linestyle"
+        good, bad = plot_bknd.get_default_aes("linestyle", 2, {})
+
+    if k_aes not in plot_collection.aes_set:
+        k_mapping = [
+            [bad if k_lower > good_k else good, good, bad if k_upper > good_k else good]
+            for k_lower, k_upper in pareto_k
+        ]
+        plot_collection.update_aes_from_dataset(
+            k_aes,
+            Dataset(
+                {"mapping": (["component_group", "alpha"], k_mapping)},
+                coords={
+                    "component_group": ["prior", "likelihood"],
+                    "alpha": [alphas[0], 1, alphas[1]],
+                },
+            ),
+        )
 
     aes_by_visuals.setdefault("point_estimate", ["color", "y"])
     aes_by_visuals.setdefault("credible_interval", ["color", "y"])
