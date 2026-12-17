@@ -18,7 +18,7 @@ from arviz_plots.plots.utils import (
     process_group_variables_coords,
     set_wrap_layout,
 )
-from arviz_plots.plots.utils_ppc import stack_sample_dims
+from arviz_plots.plots.utils_ppc import get_show_observed_as, stack_sample_dims
 from arviz_plots.visuals import scatter_x
 
 
@@ -137,8 +137,9 @@ def plot_ppc_tstat(
         * rug -> passed to :func:`~arviz_plots.visuals.scatter_x`. Defaults to False.
         * remove_axis -> not passed anywhere, can only be ``False`` to skip calling this function
 
-        observed_tstat defaults to False, no observed data is plotted, if group is
-        "prior_predictive".
+        If group is "prior_predictive", observed_tstat is plotted unless
+        ``rcParams["plot.prior_predictive_observed"]`` is "none". This plot has no summary
+        of the observed data, so "summary" shows observed_tstat too.
 
     stats : mapping, optional
         Valid keys are:
@@ -240,7 +241,9 @@ def plot_ppc_tstat(
     # we use observed_tstat_kwargs as a flag to indicate if
     # we should compute and plot the observed t-statistics
     observed_tstat_kwargs = get_visual_kwargs(
-        visuals, "observed_tstat", False if group == "prior_predictive" else None
+        visuals,
+        "observed_tstat",
+        False if get_show_observed_as(group, summary=False) == "none" else None,
     )
 
     predictive_dist = stack_sample_dims(predictive_dist, sample_dims)

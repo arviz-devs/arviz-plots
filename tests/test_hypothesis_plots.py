@@ -965,6 +965,8 @@ def test_plot_parallel(datatree, visuals, norm_method):
         optional={
             "predictive_dist": visuals_value_no_false,
             "observed_dist": visuals_value,
+            "observed_interval": visuals_value,
+            "observed_point": visuals_value,
             "title": visuals_value,
             "remove_axis": st.just(False),
         },
@@ -997,6 +999,8 @@ def test_plot_ppc_dist(datatree, kind, visuals):
         optional={
             "predictive_dist": visuals_value_no_false,
             "observed_dist": visuals_value,
+            "observed_interval": visuals_value,
+            "observed_point": visuals_value,
             "suspicious_points": visuals_value,
             "title": visuals_value,
             "remove_axis": st.just(False),
@@ -1172,6 +1176,8 @@ def test_plot_ppc_pava_residuals(datatree_binary, ci_prob, visuals):
         optional={
             "predictive_markers": visuals_value,
             "observed_markers": visuals_value,
+            "observed_interval": visuals_value,
+            "observed_point": visuals_value,
             "credible_interval": visuals_value,
             "xlabel": visuals_value,
             "ylabel": visuals_value,
