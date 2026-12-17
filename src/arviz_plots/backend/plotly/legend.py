@@ -13,7 +13,7 @@ from arviz_plots.backend.plotly.core import expand_aesthetic_aliases
 @expand_aesthetic_aliases
 def dealiase_line_kwargs(**kwargs):
     """Convert arviz common interface properties to plotly ones."""
-    prop_map = {"linewidth": "width", "linestyle": "dash"}
+    prop_map = {"linewidth": "width", "linestyle": "dash", "marker": "marker_symbol"}
     return {prop_map.get(key, key): value for key, value in kwargs.items()}
 
 
@@ -143,7 +143,7 @@ def legend(
             x=[None],
             y=[None],
             name=str(label),
-            mode=mode,
+            mode="lines+markers" if "marker_symbol" in kws else mode,
             showlegend=True,
             legend=legend_id,
             **{**visual_kwargs, **kws},
