@@ -313,9 +313,6 @@ def plot_psense_dist(
         labeller = BaseLabeller()
 
     if kind == "hist":
-        # Histograms are not great for overlapping distributions
-        # But "step" histograms may be slightly easier to interpret than bars histograms
-        # Using the same number of "bins" should help too
         visuals.setdefault("remove_axis", True)
         stats.setdefault("dist", {"density": True})
 
