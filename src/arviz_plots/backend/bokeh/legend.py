@@ -82,11 +82,16 @@ def legend(
         raise NotImplementedError("Only line type legends supported for now")
 
     for kws in kwarg_list:
-        glyph = visual_fun(**{**visual_kwargs, **kws})
-        glyph_list.append(glyph)
+        marker = kws.pop("marker", None)
+        glyphs = [visual_fun(**{**visual_kwargs, **kws})]
+        if marker is not None:
+            # lines have no marker in bokeh, overlay it on the line miniature
+            marker_kws = {key: kws[key] for key in ("color", "alpha") if key in kws}
+            glyphs.append(target_plot.scatter(marker=marker, **marker_kws))
+        glyph_list.append(glyphs)
 
     leg = Legend(
-        items=[(str(label), [glyph]) for label, glyph in zip(label_list, glyph_list)],
+        items=[(str(label), glyphs) for label, glyphs in zip(label_list, glyph_list)],
         title=title,
         **kwargs,
     )

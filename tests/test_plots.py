@@ -324,6 +324,37 @@ class TestPlots:  # pylint: disable=too-many-public-methods
         assert all("hierarchy" not in pc.viz[visual]["mu"].dims for visual in visuals)
         assert all("hierarchy" in pc.viz[visual]["theta"].dims for visual in visuals)
 
+    def test_plot_dist_marker_legend(self, datatree, backend):
+        pc = plot_dist(
+            datatree,
+            backend=backend,
+            cols=["__variable__"],
+            aes={"linestyle": ["hierarchy"], "marker": ["hierarchy"], "y": ["hierarchy"]},
+            aes_by_visuals={
+                "dist": ["linestyle"],
+                "point_estimate": ["marker", "y"],
+                "point_estimate_text": ["y"],
+                "credible_interval": ["y"],
+            },
+        )
+        pc.add_legend("hierarchy")
+        legend = pc.viz["legend"]["hierarchy"].item()
+        expected = [
+            pc.get_aes_kwargs(["marker"], "theta", {"hierarchy": h})["marker"]
+            for h in datatree.posterior.hierarchy.values
+        ]
+        assert len(set(expected)) > 1
+        if backend == "matplotlib":
+            markers = [handle.get_marker() for handle in legend.legend_handles]
+        elif backend == "bokeh":
+            markers = [item.renderers[1].glyph.marker for item in legend.items]
+        elif backend == "plotly":
+            figure = pc.viz["figure"].item()
+            markers = [trace.marker.symbol for trace in figure.data if trace.showlegend]
+        else:
+            pytest.skip("Backend has no rendered legend")
+        assert markers[-len(expected) :] == expected
+
     @pytest.mark.parametrize("kind", ["kde", "hist", "ecdf"])
     def test_plot_dist_dataarray(self, datatree, backend, kind):
         pc = plot_dist(datatree.posterior["mu"], backend=backend, kind=kind)
