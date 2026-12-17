@@ -1361,6 +1361,12 @@ class TestPlots:  # pylint: disable=too-many-public-methods
                 for visual in dist.sel(component_group=group).values.flatten():
                     assert visual["alpha"] == alpha
 
+    @pytest.mark.filterwarnings("ignore:Estimated shape parameter of Pareto")
+    def test_plot_psense_dist_hist(self, datatree, backend):
+        pc = plot_psense_dist(datatree, var_names=["mu"], kind="hist", backend=backend)
+        assert "dist" in pc.viz.children
+        assert "alpha" in pc.viz["dist"]["mu"].dims
+
     def test_plot_psense_quantities(self, datatree, backend):
         pc = plot_psense_quantities(datatree, backend=backend)
         assert "figure" in pc.viz.data_vars
