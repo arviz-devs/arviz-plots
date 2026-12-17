@@ -1,7 +1,6 @@
 """PsenseDist plot code."""
 
 from collections.abc import Mapping, Sequence
-from importlib import import_module
 from typing import Any, Literal
 
 import numpy as np
@@ -21,7 +20,6 @@ from arviz_plots.plots.dist_plot import plot_dist
 from arviz_plots.plots.utils import (
     get_visual_kwargs,
     process_group_variables_coords,
-    set_grid_layout,
 )
 
 
@@ -226,8 +224,6 @@ def plot_psense_dist(
         else:
             backend = plot_collection.backend
 
-    plot_bknd = import_module(f".backend.{backend}", package="arviz_plots")
-
     if plot_collection is None:
         pc_kwargs["figure_kwargs"] = pc_kwargs.get("figure_kwargs", {}).copy()
         pc_kwargs["figure_kwargs"].setdefault("sharex", "row")
@@ -254,7 +250,6 @@ def plot_psense_dist(
             ],
         )
 
-        pc_kwargs = set_grid_layout(pc_kwargs, plot_bknd, distribution, num_cols=2)
         plot_collection = PlotCollection.grid(
             distribution,
             backend=backend,

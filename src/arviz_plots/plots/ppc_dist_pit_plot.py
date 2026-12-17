@@ -11,7 +11,7 @@ from arviz_stats.ppc import get_ppc_pit, validate_uni_test_method
 from arviz_plots.plot_collection import PlotCollection
 from arviz_plots.plots.dist_plot import plot_dist
 from arviz_plots.plots.ecdf_plot import plot_ecdf_pit
-from arviz_plots.plots.utils import filter_aes, get_visual_kwargs, set_grid_layout
+from arviz_plots.plots.utils import filter_aes, get_visual_kwargs
 from arviz_plots.plots.utils_ppc import get_suspicious_mask_ds, prepare_ppc_dist_data
 from arviz_plots.visuals import trace_rug
 
@@ -186,8 +186,6 @@ def plot_ppc_dist_pit(
         pc_kwargs["aes"].setdefault("overlay_ppc", ["sample"])
         pc_kwargs.setdefault("cols", ["column"])
         pc_kwargs.setdefault("rows", "__variable__")
-
-        pc_kwargs = set_grid_layout(pc_kwargs, plot_bknd, predictive_dist_sub, num_cols=2)
 
         plot_collection = PlotCollection.grid(
             predictive_dist_sub.expand_dims(column=2).assign_coords(column=["dist", "pit"]),

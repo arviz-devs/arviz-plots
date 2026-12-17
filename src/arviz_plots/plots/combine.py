@@ -10,8 +10,6 @@ from xarray import Dataset
 from arviz_plots.plot_collection import PlotCollection, backend_from_object
 from arviz_plots.plots.utils import (
     process_group_variables_coords,
-    set_grid_layout,
-    set_wrap_layout,
 )
 
 
@@ -239,14 +237,12 @@ def combine_plots(
     if len(set(items)) != n_items:
         raise ValueError("Duplicated subplot/variable labels; pass distinct `plot_names`.")
 
-    plot_bknd = import_module(f".backend.{backend}", package="arviz_plots")
     pc_kwargs = original_pc_kwargs.copy()
     pc_kwargs["figure_kwargs"] = pc_kwargs.get("figure_kwargs", {}).copy()
     if expand == "wrap":
         layout = Dataset({"_": (("item",), np.arange(n_items))}, coords={"item": items})
         pc_kwargs.setdefault("cols", ["item"])
         pc_kwargs["col_wrap"] = col_wrap
-        pc_kwargs = set_wrap_layout(pc_kwargs, plot_bknd, layout)
         pc = PlotCollection.wrap(layout, backend=backend, **pc_kwargs)
     else:
         counts = [len(subplot_items) for subplot_items in per_subplot_items]
@@ -267,7 +263,6 @@ def combine_plots(
         )
         pc_kwargs.setdefault("rows", grid_rows)
         pc_kwargs.setdefault("cols", grid_cols)
-        pc_kwargs = set_grid_layout(pc_kwargs, plot_bknd, layout)
         pc = PlotCollection.grid(layout, backend=backend, **pc_kwargs)
 
     for name, subplot_items, pc_i in zip(plot_names, per_subplot_items, pcs):

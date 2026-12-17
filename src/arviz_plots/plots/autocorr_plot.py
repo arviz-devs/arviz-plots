@@ -14,7 +14,6 @@ from arviz_plots.plots.utils import (
     filter_aes,
     get_visual_kwargs,
     process_group_variables_coords,
-    set_wrap_layout,
 )
 from arviz_plots.visuals import fill_between_y, labelled_title, labelled_x, line, line_xy
 
@@ -146,7 +145,6 @@ def plot_autocorr(
             pc_kwargs["aes"].setdefault("color", ["chain"])
             pc_kwargs["aes"].setdefault("overlay", ["chain"])
 
-        pc_kwargs = set_wrap_layout(pc_kwargs, plot_bknd, distribution)
         pc_kwargs["figure_kwargs"].setdefault("sharex", True)
         pc_kwargs["figure_kwargs"].setdefault("sharey", True)
 

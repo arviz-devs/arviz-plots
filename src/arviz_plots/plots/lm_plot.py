@@ -2,7 +2,6 @@
 
 import warnings
 from collections.abc import Mapping
-from importlib import import_module
 from typing import Any, Literal
 
 import arviz_stats as azs
@@ -26,7 +25,6 @@ from arviz_plots.plots.utils import (
     get_group,
     get_visual_kwargs,
     process_group_variables_coords,
-    set_wrap_layout,
 )
 from arviz_plots.visuals import (
     ci_line_y,
@@ -342,7 +340,6 @@ def plot_lm(
     if all(var_name in observed_y.data_vars for var_name in obs_to_x_map):
         observed_y = observed_y.rename_vars(obs_to_x_map)
 
-    plot_bknd = import_module(f".backend.{backend}", package="arviz_plots")
     if plot_collection is None:
         pc_kwargs.setdefault(
             "cols",
@@ -369,7 +366,6 @@ def plot_lm(
         else:
             pc_data = x_pred
 
-        pc_kwargs = set_wrap_layout(pc_kwargs, plot_bknd, pc_data)
         plot_collection = PlotCollection.wrap(
             pc_data,
             backend=backend,

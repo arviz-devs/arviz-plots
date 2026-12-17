@@ -1,7 +1,6 @@
 """ppc t-stat plot code."""
 
 from collections.abc import Mapping, Sequence
-from importlib import import_module
 from typing import Any, Literal
 
 import numpy as np
@@ -16,7 +15,6 @@ from arviz_plots.plots.dist_plot import plot_dist
 from arviz_plots.plots.utils import (
     get_visual_kwargs,
     process_group_variables_coords,
-    set_wrap_layout,
 )
 from arviz_plots.plots.utils_ppc import stack_sample_dims
 from arviz_plots.visuals import scatter_x
@@ -212,8 +210,6 @@ def plot_ppc_tstat(
         else:
             backend = plot_collection.backend
 
-    plot_bknd = import_module(f".backend.{backend}", package="arviz_plots")
-
     if data_pairs is None:
         data_pairs = (var_names, var_names)
     else:
@@ -311,8 +307,6 @@ def plot_ppc_tstat(
 
         pc_kwargs["aes"] = pc_kwargs.get("aes", {}).copy()
         pc_kwargs.setdefault("cols", "__variable__")
-
-        pc_kwargs = set_wrap_layout(pc_kwargs, plot_bknd, predictive_dist)
 
         plot_collection = PlotCollection.wrap(
             predictive_dist,

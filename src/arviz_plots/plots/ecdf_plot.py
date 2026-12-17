@@ -1,7 +1,6 @@
 """Plot PIT Δ-ECDF."""
 
 from collections.abc import Mapping, Sequence
-from importlib import import_module
 from typing import Any, Literal
 
 import numpy as np
@@ -20,7 +19,6 @@ from arviz_plots.plots.utils import (
     filter_aes,
     get_visual_kwargs,
     process_group_variables_coords,
-    set_wrap_layout,
 )
 from arviz_plots.visuals import (
     annotate_xy,
@@ -272,8 +270,6 @@ def plot_ecdf_pit(
     actual_max = np.max(np.abs(dt_ecdf.sel(plot_axis="y")))
     epsilon = xr.where(expected_max > actual_max, expected_max, actual_max)
 
-    plot_bknd = import_module(f".backend.{backend}", package="arviz_plots")
-
     if plot_collection is None:
         pc_kwargs["figure_kwargs"] = pc_kwargs.get("figure_kwargs", {}).copy()
         pc_kwargs["figure_kwargs"].setdefault("sharex", True)
@@ -283,8 +279,6 @@ def plot_ecdf_pit(
         pc_kwargs.setdefault(
             "cols", ["__variable__"] + [dim for dim in distribution.dims if dim not in sample_dims]
         )
-
-        pc_kwargs = set_wrap_layout(pc_kwargs, plot_bknd, distribution)
 
         plot_collection = PlotCollection.wrap(
             distribution,

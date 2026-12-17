@@ -1,12 +1,11 @@
 """Pair plot code."""
 
 from collections.abc import Mapping, Sequence
-from importlib import import_module
 from typing import Any, Literal
 
 import numpy as np
 import xarray as xr
-from arviz_base import rcParams, xarray_sel_iter
+from arviz_base import rcParams
 from arviz_base.labels import BaseLabeller
 from arviz_base.validate import validate_dict_argument, validate_sample_dims
 from arviz_stats import hexbin as compute_hexbin
@@ -20,7 +19,6 @@ from arviz_plots.plots.utils import (
     get_group,
     get_visual_kwargs,
     process_group_variables_coords,
-    set_grid_layout,
     split_stat_kwargs,
 )
 from arviz_plots.visuals import (
@@ -110,10 +108,10 @@ def plot_pair(
     var_names: str or list of str, optional
         One or more variables to be plotted.
         Prefix the variables by ~ when you want to exclude them from the plot.
-    filter_vars: {None, “like”, “regex”}, default None
+    filter_vars: {None, â€œlikeâ€, â€œregexâ€}, default None
         If None (default), interpret var_names as the real variables names.
-        If “like”, interpret var_names as substrings of the real variables names.
-        If “regex”, interpret var_names as regular expressions on the real variables names.
+        If â€œlikeâ€, interpret var_names as substrings of the real variables names.
+        If â€œregexâ€, interpret var_names as regular expressions on the real variables names.
     group : str, default "posterior"
         Group to use for plotting. Defaults to "posterior".
     coords : mapping, optional
@@ -313,23 +311,12 @@ def plot_pair(
     )
     sample_dims = validate_sample_dims(sample_dims, data=distribution)
 
-    plot_bknd = import_module(f".backend.{backend}", package="arviz_plots")
-
     if plot_matrix is None:
         pc_kwargs.setdefault(
             "facet_dims",
             ["__variable__"] + [dim for dim in distribution.dims if dim not in sample_dims],
         )
         pc_kwargs["figure_kwargs"] = pc_kwargs.get("figure_kwargs", {}).copy()
-        pairs = tuple(
-            xarray_sel_iter(
-                distribution, skip_dims={dim for dim in distribution.dims if dim in sample_dims}
-            )
-        )
-        n_pairs = len(pairs)
-        pc_kwargs = set_grid_layout(
-            pc_kwargs, plot_bknd, distribution, num_rows=n_pairs, num_cols=n_pairs
-        )
         pc_kwargs["aes"] = pc_kwargs.get("aes", {}).copy()
         if "chain" in distribution:
             pc_kwargs["aes"].setdefault("overlay", ["chain"])
