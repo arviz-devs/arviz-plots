@@ -171,6 +171,7 @@ def plot_ppc_censored(
         group=group,
         num_samples=num_samples,
         extrapolation_factor=extrapolation_factor,
+        sample_dims=sample_dims,
     )
 
     plot_bknd = import_module(f".backend.{backend}", package="arviz_plots")
