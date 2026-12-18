@@ -17,7 +17,16 @@ import plotly.graph_objects as go
 from plotly import colors as pc
 from plotly.subplots import make_subplots
 
-from arviz_plots.backend.plotly import fill_between_y, hexbin, histogram2d, line, multiple_lines
+from arviz_plots.backend.plotly import (
+    fill_between_y,
+    hexbin,
+    histogram2d,
+    hline,
+    line,
+    multiple_lines,
+    scatter,
+    vline,
+)
 from arviz_plots.backend.plotly.core import PlotlyPlot
 from arviz_plots.visuals import scatter_x
 
@@ -78,6 +87,90 @@ def test_multiple_lines_args(figure):
         assert visual.line["color"] == "rgba(255, 0, 0, 0.500)"
         assert "width" in visual.line
         assert visual.line["width"] == 2
+
+
+def test_scatter(figure):
+    scatter_obj = scatter([0, 1, 2], [0, 2, 1], figure)
+    assert len(figure.data) == 1
+    for visual in (scatter_obj, figure.data[0]):
+        assert isinstance(visual, go.Scatter)
+        assert visual.mode == "markers"
+        assert visual.showlegend is False
+        assert_array_equal(visual.x, [0, 1, 2])
+        assert_array_equal(visual.y, [0, 2, 1])
+
+
+def test_scatter_args(figure):
+    scatter_obj = scatter(
+        [0, 1, 2], [0, 2, 1], figure, size=16, marker="|", alpha=0.5, color="red", width=2
+    )
+    for visual in (scatter_obj, figure.data[0]):
+        # matplotlib sizes are areas, plotly sizes are diameters
+        assert visual.marker["size"] == 4
+        assert visual.marker["symbol"] == "line-ns-open"
+        assert visual.marker["opacity"] == 0.5
+        assert visual.marker["color"] == "red"
+        assert visual.marker["line"]["color"] == "red"
+        assert visual.marker["line"]["width"] == 2
+
+
+@pytest.mark.parametrize(
+    "kwargs, expected_face, expected_edge",
+    [
+        ({"color": "red", "facecolor": "blue"}, "blue", "red"),
+        ({"color": "red", "edgecolor": "blue"}, "red", "blue"),
+        ({"facecolor": "blue", "edgecolor": "green"}, "blue", "green"),
+    ],
+)
+def test_scatter_face_edge_color(figure, kwargs, expected_face, expected_edge):
+    scatter_obj = scatter([0, 1], [0, 1], figure, **kwargs)
+    assert scatter_obj.marker["color"] == expected_face
+    assert scatter_obj.marker["line"]["color"] == expected_edge
+
+
+def test_vline(figure):
+    vline(2, figure)
+    # vline is drawn as a layout shape, not a trace
+    assert len(figure.figure.data) == 0
+    assert len(figure.figure.layout.shapes) == 1
+    shape = figure.figure.layout.shapes[0]
+    assert shape.type == "line"
+    assert shape.showlegend is False
+    assert shape.x0 == shape.x1 == 2
+    assert shape.xref == "x"
+    assert shape.yref == "y domain"
+    assert (shape.y0, shape.y1) == (0, 1)
+
+
+def test_vline_args(figure):
+    vline(2, figure, color="red", alpha=0.5, width=3, linestyle="dash")
+    shape = figure.figure.layout.shapes[0]
+    assert shape.line.color == "red"
+    assert shape.line.width == 3
+    assert shape.line.dash == "dash"
+    assert shape.opacity == 0.5
+
+
+def test_hline(figure):
+    hline(2, figure)
+    assert len(figure.figure.data) == 0
+    assert len(figure.figure.layout.shapes) == 1
+    shape = figure.figure.layout.shapes[0]
+    assert shape.type == "line"
+    assert shape.showlegend is False
+    assert shape.y0 == shape.y1 == 2
+    assert shape.yref == "y"
+    assert shape.xref == "x domain"
+    assert (shape.x0, shape.x1) == (0, 1)
+
+
+def test_hline_args(figure):
+    hline(2, figure, color="red", alpha=0.5, width=3, linestyle="dash")
+    shape = figure.figure.layout.shapes[0]
+    assert shape.line.color == "red"
+    assert shape.line.width == 3
+    assert shape.line.dash == "dash"
+    assert shape.opacity == 0.5
 
 
 def test_fill_between_y(figure):
@@ -207,6 +300,6 @@ def test_scatter_x_flattens_sample_dims(figure):
     # a rug keeps chain and draw, and plotly draws nothing from 2d x and y
     da = xr.DataArray(np.arange(6.0).reshape(2, 3), dims=["chain", "draw"])
     visual = scatter_x(da, figure, marker="|")
-    for scatter in (visual, figure.data[0]):
-        assert_array_equal(scatter.x, np.arange(6.0))
-        assert_array_equal(scatter.y, np.zeros(6))
+    for trace in (visual, figure.data[0]):
+        assert_array_equal(trace.x, np.arange(6.0))
+        assert_array_equal(trace.y, np.zeros(6))
