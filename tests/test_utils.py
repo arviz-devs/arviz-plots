@@ -1,6 +1,8 @@
 # pylint: disable=no-self-use, redefined-outer-name, too-many-public-methods
 """Test utility functions for plotting."""
 
+import warnings
+
 import numpy as np
 import pytest
 import xarray as xr
@@ -17,6 +19,7 @@ from arviz_plots.plots.utils import (
     process_group_variables_coords,
     set_grid_layout,
     set_wrap_layout,
+    warn_low_ess,
 )
 
 
@@ -311,3 +314,20 @@ class TestUtils:
         assert set(density.data_vars) == {"y_obs", "y_scalar"}
         assert density["y_obs"].attrs["kind"] == "kde"
         assert density["y_scalar"].attrs["kind"] == "kde"
+
+    def test_warn_low_ess_silent_when_high(self):
+        """Test warn_low_ess stays silent when ESS is above the threshold."""
+        rng = np.random.default_rng(0)
+        ds = xr.Dataset({"mu": (("chain", "draw"), rng.normal(size=(4, 1000)))})
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            warn_low_ess(ds, sample_dims=["chain", "draw"])
+
+    def test_warn_low_ess_warns_when_low(self):
+        """Test warn_low_ess warns when ESS is below the threshold."""
+        rng = np.random.default_rng(0)
+        draws = rng.normal(size=(4, 1000))
+        draws[0] = draws[0] - 10
+        ds = xr.Dataset({"mu": (("chain", "draw"), draws)})
+        with pytest.warns(UserWarning, match=r"ESS below 400\. A higher ESS"):
+            warn_low_ess(ds, sample_dims=["chain", "draw"])
