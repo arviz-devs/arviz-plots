@@ -1,0 +1,46 @@
+name: Feature request
+description: Propose and discuss a new feature or API change.
+title: "ENH: <Please write a comprehensive title after the 'ENH: ' prefix>"
+labels: [enhancement]
+
+
+body:
+- type: markdown
+  attributes:
+    value: |
+      Use this issue to propose and discuss a new feature or API change.
+      Please wait until the maintainers agree on the scope before opening a pull request.
+      See the [contribution guide](https://python.arviz.org/en/latest/contributing/index.html) for details.
+
+      Please follow the [ArviZ AI usage policy](https://python.arviz.org/en/latest/contributing/ai_policy.html).
+
+- type: textarea
+  attributes:
+    label: "Before"
+    description: >
+      Please fill the code snippet: How did you workaround your problem or frequent use?
+      Leave empty if you found no workaround.
+    render: python
+  validations:
+    required: false
+
+- type: textarea
+  attributes:
+    label: "After"
+    description: >
+      How you see it implemented with a high level API without going into details
+    render: python
+  validations:
+    required: false
+
+- type: textarea
+  attributes:
+    label: "Context for the issue:"
+    description: |
+      tell us why do you need this feature in your own work, what you are trying to
+      do and how the feature would help. You can also share any context that does not
+      fit in the Before and After fields.
+    placeholder: |
+      << your explanation here >>
+  validations:
+    required: false
