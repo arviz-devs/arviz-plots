@@ -327,10 +327,8 @@ class TestUtils:
     def test_warn_low_ess_warns_when_low(self):
         """Test warn_low_ess warns when ESS is below the threshold."""
         rng = np.random.default_rng(0)
-        noise = rng.normal(size=(4, 1000))
-        draws = np.zeros_like(noise)
-        for i in range(1, 1000):
-            draws[:, i] = 0.99 * draws[:, i - 1] + noise[:, i]
+        draws = rng.normal(size=(4, 1000))
+        draws[0] = draws[0] - 10
         ds = xr.Dataset({"mu": (("chain", "draw"), draws)})
         with pytest.warns(UserWarning, match=r"ESS below 400\. A higher ESS"):
             warn_low_ess(ds, sample_dims=["chain", "draw"])
