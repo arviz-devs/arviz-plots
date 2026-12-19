@@ -315,7 +315,6 @@ class TestUtils:
         assert density["y_obs"].attrs["kind"] == "kde"
         assert density["y_scalar"].attrs["kind"] == "kde"
 
-    # --- Tests for warn_low_ess ---
 
     def test_warn_low_ess_silent_when_high(self):
         """Test warn_low_ess stays silent when ESS is above the threshold."""
