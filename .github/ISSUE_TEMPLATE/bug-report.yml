@@ -1,0 +1,72 @@
+name: Bug report
+description: Before reporting a bug, please check if it is relevant to real-world use cases.
+title: "BUG: <Please write a comprehensive title after the 'BUG: ' prefix>"
+labels: [bug]
+
+body:
+- type: markdown
+  attributes:
+    value: |
+      Thank you for taking the time to file a bug report. Before creating a new
+      issue, please make sure to take a few minutes to check the issue tracker
+      for existing issues about the bug. If you do not face a bug but rather a
+      general question, please create a discussion thread at
+      [Discussion](https://github.com/arviz-devs/arviz/discussions) or
+      [PyMC Discourse](https://discourse.pymc.io).
+
+      Please follow the [ArviZ AI usage policy](https://python.arviz.org/en/latest/contributing/ai_policy.html).
+
+- type: textarea
+  attributes:
+    label: "Describe the issue:"
+  validations:
+    required: true
+
+- type: textarea
+  attributes:
+    label: "Reproducible code example:"
+    description: >
+      A short code example that reproduces the problem or missing feature. It
+      should be self-contained.
+    placeholder: |
+      import arviz_plots as azp
+      << your code here >>
+    render: python
+  validations:
+    required: true
+
+- type: textarea
+  attributes:
+    label: "Error message:"
+    description: >
+      Paste the full traceback in a fenced code block. For a long traceback,
+      wrap the code block in a collapsible section as shown below.
+    placeholder: |
+      <details>
+      <summary>Full traceback</summary>
+
+      ```text
+      Paste the full traceback here.
+      ```
+
+      </details>
+
+- type: textarea
+  attributes:
+    label: "Version information:"
+    description: >
+      Versions of ArviZ-plots, Python and any other relevant library.
+  validations:
+    required: true
+
+- type: textarea
+  attributes:
+    label: "Context for the issue:"
+    description: |
+      Explain how the bugs affect your work. If an agent found the issue, ensure the
+      bug is relevant to real-world use. Agents usually lack the context to assess the
+      real impact and tend to report irrelevant bugs.
+    placeholder: |
+      << your explanation here >>
+  validations:
+    required: false
