@@ -156,9 +156,9 @@ def warn_low_ess(distribution, sample_dims):
         return
     threshold = 100 * distribution.sizes["chain"]
     ess = distribution.azstats.ess(sample_dims=sample_dims)
-    if np.any((ess < threshold).values()):
+    if bool((ess < threshold).to_dataarray().any()):
         warnings.warn(
-            f"At least one parameter has an ESS below {threshold}."
+            f"At least one parameter has an ESS below {threshold}. "
             "A higher ESS is recommended for reliable results.",
             UserWarning,
             stacklevel=2,
