@@ -21,6 +21,7 @@ from arviz_plots.plots.utils import (
     process_group_variables_coords,
     set_wrap_layout,
 )
+from arviz_plots.plots.utils_ppc import get_show_observed_as
 from arviz_plots.visuals import ci_bound_y, labelled_title, labelled_x, labelled_y, point_y
 
 
@@ -116,6 +117,11 @@ def plot_ppc_interval(
         * xlabel -> passed to :func:`~arviz_plots.visuals.labelled_x`
         * ylabel -> passed to :func:`~arviz_plots.visuals.labelled_y`
         * title -> passed to :func:`~arviz_plots.visuals.labelled_title` defaults to False
+
+        If group is "prior_predictive", observed_markers is plotted unless
+        ``rcParams["plot.prior_predictive_observed"]`` is "none". Currently, this
+        plot has no "summary" option for the observed data, thus both "summary"
+        and "full" shows observed_markers.
 
     stats : mapping, optional
         Valid keys are:
@@ -329,7 +335,9 @@ def _plot_interval(
     observed_ms_kwargs = get_visual_kwargs(
         visuals,
         "observed_markers",
-        False if group == "prior_predictive" or observed_data is None else None,
+        False
+        if get_show_observed_as(group, summary=False) == "none" or observed_data is None
+        else None,
     )
 
     if observed_ms_kwargs is not False:

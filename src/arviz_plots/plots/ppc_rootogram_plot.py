@@ -23,6 +23,7 @@ from arviz_plots.plots.utils import (
     set_wrap_layout,
 )
 from arviz_plots.plots.utils_plot_types import raise_if_continuous
+from arviz_plots.plots.utils_ppc import get_show_observed_as, plot_observed_summary
 from arviz_plots.visuals import (
     ci_line_y,
     grid,
@@ -52,6 +53,8 @@ def plot_ppc_rootogram(
         Literal[
             "predictive_markers",
             "observed_markers",
+            "observed_interval",
+            "observed_point",
             "credible_interval",
             "xlabel",
             "ylabel",
@@ -64,6 +67,8 @@ def plot_ppc_rootogram(
         Literal[
             "predictive_markers",
             "observed_markers",
+            "observed_interval",
+            "observed_point",
             "credible_interval",
             "xlabel",
             "ylabel",
@@ -125,14 +130,19 @@ def plot_ppc_rootogram(
 
         * predictive_markers -> passed to :func:`~arviz_plots.visuals.scatter_xy`
         * observed_markers -> passed to :func:`~arviz_plots.visuals.scatter_xy`.
+        * observed_interval -> passed to :func:`~arviz_plots.visuals.line_x`
+        * observed_point -> passed to :func:`~arviz_plots.visuals.scatter_x`
         * credible_interval -> passed to :func:`~arviz_plots.visuals.ci_line_y`
         * xlabel -> passed to :func:`~arviz_plots.visuals.labelled_x`
         * ylabel -> passed to :func:`~arviz_plots.visuals.labelled_y`
         * grid -> passed to :func:`~arviz_plots.visuals.grid`
         * title -> passed to :func:`~arviz_plots.visuals.labelled_title`
 
-        observed_markers defaults to False, no observed data is plotted, if group is
-        "prior_predictive". Pass an (empty) mapping to plot the observed data.
+        If group is "posterior_predictive", observed_markers is plotted and observed_interval
+        and observed_point default to False. If group is "prior_predictive", which of them
+        are plotted is set by ``rcParams["plot.prior_predictive_observed"]``:
+        "none" plots none of them, "summary" plots observed_interval and observed_point,
+        a point estimate and credible interval, and "full" plots observed_markers.
 
     **pc_kwargs
         Passed to :class:`arviz_plots.PlotCollection.wrap`
@@ -262,9 +272,10 @@ def plot_ppc_rootogram(
             **ci_kwargs,
         )
 
-    ## observed_markers
+    ## observed data, as markers and/or as a point interval
+    show_observed_as = get_show_observed_as(group)
     observed_ms_kwargs = get_visual_kwargs(
-        visuals, "observed_markers", False if group == "prior_predictive" else None
+        visuals, "observed_markers", None if show_observed_as == "full" else False
     )
 
     if observed_ms_kwargs is not False:
@@ -281,6 +292,17 @@ def plot_ppc_rootogram(
             ignore_aes=observed_ms_ignore,
             **observed_ms_kwargs,
         )
+
+    plot_collection = plot_observed_summary(
+        plot_collection,
+        observed_dist,
+        show_observed_as=show_observed_as,
+        visuals=visuals,
+        aes_by_visuals=aes_by_visuals,
+        stats={},
+        ci_prob=ci_prob,
+        point_estimate=point_estimate,
+    )
 
     ## grid
     grid_kwargs = get_visual_kwargs(visuals, "grid")
