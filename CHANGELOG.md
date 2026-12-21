@@ -1,3 +1,75 @@
+<a id="v1.4.0"></a>
+# [v1.4.0](https://github.com/arviz-devs/arviz-plots/releases/tag/v1.4.0) - 2026-12-21
+
+## What's Changed
+
+### New Features
+
+* Add support for matplotlib axes by [@aloctavodia](https://github.com/aloctavodia) in [#582](https://github.com/arviz-devs/arviz-plots/pull/582)
+* Extend combine_plots by [@aloctavodia](https://github.com/aloctavodia) in [#571](https://github.com/arviz-devs/arviz-plots/pull/571)
+* Add bivariate histograms to pair plots by [@tjburch](https://github.com/tjburch) in [#568](https://github.com/arviz-devs/arviz-plots/pull/568)
+* Support dictionary of models in plot_prior_posterior by [@saheli56](https://github.com/saheli56) in [#592](https://github.com/arviz-devs/arviz-plots/pull/592)
+* Support dataarrays by [@aloctavodia](https://github.com/aloctavodia) in [#593](https://github.com/arviz-devs/arviz-plots/pull/593)
+* Add ESS warning to rank and trace plots by [@aloctavodia](https://github.com/aloctavodia) in [#609](https://github.com/arviz-devs/arviz-plots/pull/609)
+* Add reference line to rank plots by [@aloctavodia](https://github.com/aloctavodia) in [#612](https://github.com/arviz-devs/arviz-plots/pull/612)
+* Highlight high Pareto k estimates with dashed lines in plot_psense_dist by [@saheli56](https://github.com/saheli56) in [#602](https://github.com/arviz-devs/arviz-plots/pull/602)
+* Follow rcparams to decide whether to show observations when doing prior predictive checks by [@aloctavodia](https://github.com/aloctavodia) in [#622](https://github.com/arviz-devs/arviz-plots/pull/622)
+
+
+### Maintenance and Bug Fixes
+
+* Remove envelope by [@aloctavodia](https://github.com/aloctavodia) in [#576](https://github.com/arviz-devs/arviz-plots/pull/576)
+* Unify randomization method by [@aloctavodia](https://github.com/aloctavodia) in [#581](https://github.com/arviz-devs/arviz-plots/pull/581)
+* Flatten scatter_x data so the rug shows up in plotly and bokeh by [@raashish1601](https://github.com/raashish1601) in [#583](https://github.com/arviz-devs/arviz-plots/pull/583)
+* Remove deprecation warning by [@aloctavodia](https://github.com/aloctavodia) in [#588](https://github.com/arviz-devs/arviz-plots/pull/588)
+* Fix bokeh import by [@aloctavodia](https://github.com/aloctavodia) in [#589](https://github.com/arviz-devs/arviz-plots/pull/589)
+* Use the number of draws for the plot_autocorr confidence band by [@anishmehta24](https://github.com/anishmehta24) in [#586](https://github.com/arviz-devs/arviz-plots/pull/586)
+* Refactor ppc and loo-pit by [@aloctavodia](https://github.com/aloctavodia) in [#590](https://github.com/arviz-devs/arviz-plots/pull/590)
+* Draw bokeh and plotly hist bars on top of bottom, as matplotlib does by [@anishmehta24](https://github.com/anishmehta24) in [#585](https://github.com/arviz-devs/arviz-plots/pull/585)
+* Return the values facet_map and add_legend document by [@VenishPaneliya](https://github.com/VenishPaneliya) in [#566](https://github.com/arviz-devs/arviz-plots/pull/566)
+* Warn if stats is provided and kind='auto' by [@aloctavodia](https://github.com/aloctavodia) in [#591](https://github.com/arviz-devs/arviz-plots/pull/591)
+* Apply width and height ratios to the right plot in bokeh grids by [@anishmehta24](https://github.com/anishmehta24) in [#584](https://github.com/arviz-devs/arviz-plots/pull/584)
+* Use to_datarray by [@aloctavodia](https://github.com/aloctavodia) in [#594](https://github.com/arviz-devs/arviz-plots/pull/594)
+* Replace deprecated DataTree.ds with .dataset by [@jordandeklerk](https://github.com/jordandeklerk) in [#597](https://github.com/arviz-devs/arviz-plots/pull/597)
+* Fix combine_plots with dict-of-models arguments by [@saheli56](https://github.com/saheli56) in [#595](https://github.com/arviz-devs/arviz-plots/pull/595)
+* Drop tox-gh-actions from the test CI by [@jordandeklerk](https://github.com/jordandeklerk) in [#607](https://github.com/arviz-devs/arviz-plots/pull/607)
+* Accept the legend visual in plot_prior_posterior and plot_psense_dist by [@caxaxa](https://github.com/caxaxa) in [#606](https://github.com/arviz-devs/arviz-plots/pull/606)
+* Fix plot_parallel when a single draw is divergent by [@caxaxa](https://github.com/caxaxa) in [#604](https://github.com/arviz-devs/arviz-plots/pull/604)
+* Remove duplicated rank computation by [@aloctavodia](https://github.com/aloctavodia) in [#613](https://github.com/arviz-devs/arviz-plots/pull/613)
+* Handle stacked sample dim in ppc plots by [@aloctavodia](https://github.com/aloctavodia) in [#623](https://github.com/arviz-devs/arviz-plots/pull/623)
+* Small speedup during import by [@aloctavodia](https://github.com/aloctavodia) in [#624](https://github.com/arviz-devs/arviz-plots/pull/624)
+* Drop Bool defaults from os.environ.get calls by [@aloctavodia](https://github.com/aloctavodia) in [#625](https://github.com/arviz-devs/arviz-plots/pull/625)
+* Limit forest plot vertical padding by [@aloctavodia](https://github.com/aloctavodia) in [#627](https://github.com/arviz-devs/arviz-plots/pull/627)
+* Fix histogram for psense_dist by [@aloctavodia](https://github.com/aloctavodia) in [#628](https://github.com/arviz-devs/arviz-plots/pull/628)
+* Fix legends with markers in bokeh and plotly by [@aloctavodia](https://github.com/aloctavodia) in [#629](https://github.com/arviz-devs/arviz-plots/pull/629)
+* Fix warn_low_ess always warning ([#631](https://github.com/arviz-devs/arviz-plots/issues/631)) by [@simarat05](https://github.com/simarat05) in [#633](https://github.com/arviz-devs/arviz-plots/pull/633)
+
+
+### Documentation
+
+* Tweak gallery titles by [@aloctavodia](https://github.com/aloctavodia) in [#578](https://github.com/arviz-devs/arviz-plots/pull/578)
+* Fix gallery by [@aloctavodia](https://github.com/aloctavodia) in [#610](https://github.com/arviz-devs/arviz-plots/pull/610)
+* Document plot_pair's real triangle default by [@VenishPaneliya](https://github.com/VenishPaneliya) in [#598](https://github.com/arviz-devs/arviz-plots/pull/598)
+* Add `AGENTS.md` with bug guidance by [@jordandeklerk](https://github.com/jordandeklerk) in [#615](https://github.com/arviz-devs/arviz-plots/pull/615)
+* Add navigation link to main ArviZ documentation by [@anonymousd3vil-ops](https://github.com/anonymousd3vil-ops) in [#617](https://github.com/arviz-devs/arviz-plots/pull/617)
+* Clarify ArviZ is not participating in GSoC 2027 by [@aloctavodia](https://github.com/aloctavodia) in [#620](https://github.com/arviz-devs/arviz-plots/pull/620)
+* Update contributing guide by [@aloctavodia](https://github.com/aloctavodia) in [#635](https://github.com/arviz-devs/arviz-plots/pull/635)
+
+
+## New Contributors
+* [@tjburch](https://github.com/tjburch) made their first contribution in [#568](https://github.com/arviz-devs/arviz-plots/pull/568)
+* [@raashish1601](https://github.com/raashish1601) made their first contribution in [#583](https://github.com/arviz-devs/arviz-plots/pull/583)
+* [@anishmehta24](https://github.com/anishmehta24) made their first contribution in [#586](https://github.com/arviz-devs/arviz-plots/pull/586)
+* [@saheli56](https://github.com/saheli56) made their first contribution in [#595](https://github.com/arviz-devs/arviz-plots/pull/595)
+* [@caxaxa](https://github.com/caxaxa) made their first contribution in [#606](https://github.com/arviz-devs/arviz-plots/pull/606)
+* [@anonymousd3vil-ops](https://github.com/anonymousd3vil-ops) made their first contribution in [#617](https://github.com/arviz-devs/arviz-plots/pull/617)
+* [@simarat05](https://github.com/simarat05) made their first contribution in [#633](https://github.com/arviz-devs/arviz-plots/pull/633)
+
+**Full Changelog**: https://github.com/arviz-devs/arviz-plots/compare/v1.3.2...v1.4.0
+
+[Changes][v1.4.0]
+
+
 <a id="v1.3.2"></a>
 # [v1.3.2](https://github.com/arviz-devs/arviz-plots/releases/tag/v1.3.2) - 2026-09-25
 
@@ -250,59 +322,59 @@
 ## What's Changed
 
 ### New features
-* Adds Pair plot by [@The-Broken-Keyboard](https://github.com/The-Broken-Keyboard) in [#287](https://github.com/arviz-devs/arviz-plots/pull/287)
-* Add parallel plot by [@The-Broken-Keyboard](https://github.com/The-Broken-Keyboard) in [#300](https://github.com/arviz-devs/arviz-plots/pull/300)
-* Add face in dist_plot by [@The-Broken-Keyboard](https://github.com/The-Broken-Keyboard) in [#305](https://github.com/arviz-devs/arviz-plots/pull/305)
-* Add dark theme by [@The-Broken-Keyboard](https://github.com/The-Broken-Keyboard) in [#309](https://github.com/arviz-devs/arviz-plots/pull/309)
-* Add muted style/palette ("arviz-tenui") by [@aloctavodia](https://github.com/aloctavodia) in [#315](https://github.com/arviz-devs/arviz-plots/pull/315)
-* Add legend to visuals by [@aloctavodia](https://github.com/aloctavodia) in [#321](https://github.com/arviz-devs/arviz-plots/pull/321)
-* plot_ppc_pava: extend support for categorical and ordinal data by [@aloctavodia](https://github.com/aloctavodia) in [#316](https://github.com/arviz-devs/arviz-plots/pull/316)
-* Add mode as a valid option for `point_estimate` in plot_forest by [@aloctavodia](https://github.com/aloctavodia) in [#337](https://github.com/arviz-devs/arviz-plots/pull/337)
-* Add plot_lm by [@The-Broken-Keyboard](https://github.com/The-Broken-Keyboard) in [#328](https://github.com/arviz-devs/arviz-plots/pull/328)
-* Add plot_ppc_intervals function by [@PiyushPanwarFST](https://github.com/PiyushPanwarFST) in [#334](https://github.com/arviz-devs/arviz-plots/pull/334)
-* Add plot_ppc_censored by [@aloctavodia](https://github.com/aloctavodia) in [#346](https://github.com/arviz-devs/arviz-plots/pull/346)
-* Allow using "CX" notation for aliases to default aes cycle by [@OriolAbril](https://github.com/OriolAbril) in [#311](https://github.com/arviz-devs/arviz-plots/pull/311)
-* Allow values in visuals to be True by [@aloctavodia](https://github.com/aloctavodia) in [#326](https://github.com/arviz-devs/arviz-plots/pull/326)
-* Allow non-shared variables for multiple models by [@aloctavodia](https://github.com/aloctavodia) in [#331](https://github.com/arviz-devs/arviz-plots/pull/331)
-* Add warning message when group is prior_predictive by [@aloctavodia](https://github.com/aloctavodia) in [#352](https://github.com/arviz-devs/arviz-plots/pull/352)
+* Adds Pair plot by [@The-Broken-Keyboard](https://github.com/The-Broken-Keyboard) in [#287](https://github.com/arviz-devs/arviz-plots/pull/287)  
+* Add parallel plot by [@The-Broken-Keyboard](https://github.com/The-Broken-Keyboard) in [#300](https://github.com/arviz-devs/arviz-plots/pull/300)  
+* Add face in dist_plot by [@The-Broken-Keyboard](https://github.com/The-Broken-Keyboard) in [#305](https://github.com/arviz-devs/arviz-plots/pull/305)  
+* Add dark theme by [@The-Broken-Keyboard](https://github.com/The-Broken-Keyboard) in [#309](https://github.com/arviz-devs/arviz-plots/pull/309)  
+* Add muted style/palette ("arviz-tenui") by [@aloctavodia](https://github.com/aloctavodia) in [#315](https://github.com/arviz-devs/arviz-plots/pull/315)  
+* Add legend to visuals by [@aloctavodia](https://github.com/aloctavodia) in [#321](https://github.com/arviz-devs/arviz-plots/pull/321)  
+* plot_ppc_pava: extend support for categorical and ordinal data by [@aloctavodia](https://github.com/aloctavodia) in [#316](https://github.com/arviz-devs/arviz-plots/pull/316)  
+* Add mode as a valid option for `point_estimate` in plot_forest by [@aloctavodia](https://github.com/aloctavodia) in [#337](https://github.com/arviz-devs/arviz-plots/pull/337)  
+* Add plot_lm by [@The-Broken-Keyboard](https://github.com/The-Broken-Keyboard) in [#328](https://github.com/arviz-devs/arviz-plots/pull/328)  
+* Add plot_ppc_intervals function by [@PiyushPanwarFST](https://github.com/PiyushPanwarFST) in [#334](https://github.com/arviz-devs/arviz-plots/pull/334)  
+* Add plot_ppc_censored by [@aloctavodia](https://github.com/aloctavodia) in [#346](https://github.com/arviz-devs/arviz-plots/pull/346)  
+* Allow using "CX" notation for aliases to default aes cycle by [@OriolAbril](https://github.com/OriolAbril) in [#311](https://github.com/arviz-devs/arviz-plots/pull/311)  
+* Allow values in visuals to be True by [@aloctavodia](https://github.com/aloctavodia) in [#326](https://github.com/arviz-devs/arviz-plots/pull/326)  
+* Allow non-shared variables for multiple models by [@aloctavodia](https://github.com/aloctavodia) in [#331](https://github.com/arviz-devs/arviz-plots/pull/331)  
+* Add warning message when group is prior_predictive by [@aloctavodia](https://github.com/aloctavodia) in [#352](https://github.com/arviz-devs/arviz-plots/pull/352)  
 
 ### Maintenance and bug fixes
 
-* Update API plot list by [@aloctavodia](https://github.com/aloctavodia) in [#293](https://github.com/arviz-devs/arviz-plots/pull/293)
-* Update given upcoming changes in arviz-stats by [@aloctavodia](https://github.com/aloctavodia) in [#294](https://github.com/arviz-devs/arviz-plots/pull/294)
-* PR for plot_ridge missing from example gallery by [@aminskey](https://github.com/aminskey) in [#303](https://github.com/arviz-devs/arviz-plots/pull/303)
-* fix position point_estimate_text by [@aloctavodia](https://github.com/aloctavodia) in [#313](https://github.com/arviz-devs/arviz-plots/pull/313)
-* Restrict palette to eight colors by [@aloctavodia](https://github.com/aloctavodia) in [#312](https://github.com/arviz-devs/arviz-plots/pull/312)
-* Set custom tooltip for plotly and other fixes by [@aloctavodia](https://github.com/aloctavodia) in [#323](https://github.com/arviz-devs/arviz-plots/pull/323)
-* Improve default legend for bokeh by [@aloctavodia](https://github.com/aloctavodia) in [#324](https://github.com/arviz-devs/arviz-plots/pull/324)
-* plot_compare: improve docstring and fix plotly overlap by [@aloctavodia](https://github.com/aloctavodia) in [#325](https://github.com/arviz-devs/arviz-plots/pull/325)
-* Generalize plot_compare by [@aloctavodia](https://github.com/aloctavodia) in [#329](https://github.com/arviz-devs/arviz-plots/pull/329)
-* Adapt to changes in ecdf computation by [@aloctavodia](https://github.com/aloctavodia) in [#335](https://github.com/arviz-devs/arviz-plots/pull/335)
-* Add missing check for non-labeller by [@aloctavodia](https://github.com/aloctavodia) in [#341](https://github.com/arviz-devs/arviz-plots/pull/341)
-* Update default ci_prob for ecdf-pit plots by [@aloctavodia](https://github.com/aloctavodia) in [#345](https://github.com/arviz-devs/arviz-plots/pull/345)
-* Add Python 3.13 to the tests by [@aloctavodia](https://github.com/aloctavodia) in [#348](https://github.com/arviz-devs/arviz-plots/pull/348)
-* Small tweaks to tumma by [@aloctavodia](https://github.com/aloctavodia) in [#320](https://github.com/arviz-devs/arviz-plots/pull/320)
-* improve default figsize for plot_ridge by [@OriolAbril](https://github.com/OriolAbril) in [#360](https://github.com/arviz-devs/arviz-plots/pull/360)
-* Change truncation_factor name to avoid possible confusion by [@aloctavodia](https://github.com/aloctavodia) in [#363](https://github.com/arviz-devs/arviz-plots/pull/363)
-* Refactor plot_lm by [@aloctavodia](https://github.com/aloctavodia) in [#343](https://github.com/arviz-devs/arviz-plots/pull/343)
-* Remove deprecated GitHub action by [@OriolAbril](https://github.com/OriolAbril) in [#362](https://github.com/arviz-devs/arviz-plots/pull/362)
-* Bump actions/download-artifact from 4 to 5 by [@dependabot](https://github.com/dependabot)[bot] in [#319](https://github.com/arviz-devs/arviz-plots/pull/319)
-* Bump actions/checkout from 4 to 5 by [@dependabot](https://github.com/dependabot)[bot] in [#327](https://github.com/arviz-devs/arviz-plots/pull/327)
-* Bump actions/setup-python from 5 to 6 by [@dependabot](https://github.com/dependabot)[bot] in [#339](https://github.com/arviz-devs/arviz-plots/pull/339)
-* Bump peter-evans/create-or-update-comment from 4 to 5 by [@dependabot](https://github.com/dependabot)[bot] in [#351](https://github.com/arviz-devs/arviz-plots/pull/351)
-* Bump actions/download-artifact from 5 to 6 by [@dependabot](https://github.com/dependabot)[bot] in [#359](https://github.com/arviz-devs/arviz-plots/pull/359)
-* Bump release 0.7.0 by [@aloctavodia](https://github.com/aloctavodia) in [#366](https://github.com/arviz-devs/arviz-plots/pull/366)
+* Update API plot list by [@aloctavodia](https://github.com/aloctavodia) in [#293](https://github.com/arviz-devs/arviz-plots/pull/293)  
+* Update given upcoming changes in arviz-stats by [@aloctavodia](https://github.com/aloctavodia) in [#294](https://github.com/arviz-devs/arviz-plots/pull/294)  
+* PR for plot_ridge missing from example gallery by [@aminskey](https://github.com/aminskey) in [#303](https://github.com/arviz-devs/arviz-plots/pull/303)  
+* fix position point_estimate_text by [@aloctavodia](https://github.com/aloctavodia) in [#313](https://github.com/arviz-devs/arviz-plots/pull/313)  
+* Restrict palette to eight colors by [@aloctavodia](https://github.com/aloctavodia) in [#312](https://github.com/arviz-devs/arviz-plots/pull/312)  
+* Set custom tooltip for plotly and other fixes by [@aloctavodia](https://github.com/aloctavodia) in [#323](https://github.com/arviz-devs/arviz-plots/pull/323)  
+* Improve default legend for bokeh by [@aloctavodia](https://github.com/aloctavodia) in [#324](https://github.com/arviz-devs/arviz-plots/pull/324)  
+* plot_compare: improve docstring and fix plotly overlap by [@aloctavodia](https://github.com/aloctavodia) in [#325](https://github.com/arviz-devs/arviz-plots/pull/325)  
+* Generalize plot_compare by [@aloctavodia](https://github.com/aloctavodia) in [#329](https://github.com/arviz-devs/arviz-plots/pull/329)  
+* Adapt to changes in ecdf computation by [@aloctavodia](https://github.com/aloctavodia) in [#335](https://github.com/arviz-devs/arviz-plots/pull/335)  
+* Add missing check for non-labeller by [@aloctavodia](https://github.com/aloctavodia) in [#341](https://github.com/arviz-devs/arviz-plots/pull/341)  
+* Update default ci_prob for ecdf-pit plots by [@aloctavodia](https://github.com/aloctavodia) in [#345](https://github.com/arviz-devs/arviz-plots/pull/345)  
+* Add Python 3.13 to the tests by [@aloctavodia](https://github.com/aloctavodia) in [#348](https://github.com/arviz-devs/arviz-plots/pull/348)  
+* Small tweaks to tumma by [@aloctavodia](https://github.com/aloctavodia) in [#320](https://github.com/arviz-devs/arviz-plots/pull/320)  
+* improve default figsize for plot_ridge by [@OriolAbril](https://github.com/OriolAbril) in [#360](https://github.com/arviz-devs/arviz-plots/pull/360)  
+* Change truncation_factor name to avoid possible confusion by [@aloctavodia](https://github.com/aloctavodia) in [#363](https://github.com/arviz-devs/arviz-plots/pull/363)  
+* Refactor plot_lm by [@aloctavodia](https://github.com/aloctavodia) in [#343](https://github.com/arviz-devs/arviz-plots/pull/343)  
+* Remove deprecated GitHub action by [@OriolAbril](https://github.com/OriolAbril) in [#362](https://github.com/arviz-devs/arviz-plots/pull/362)  
+* Bump actions/download-artifact from 4 to 5 by [@dependabot](https://github.com/dependabot)[bot] in [#319](https://github.com/arviz-devs/arviz-plots/pull/319)  
+* Bump actions/checkout from 4 to 5 by [@dependabot](https://github.com/dependabot)[bot] in [#327](https://github.com/arviz-devs/arviz-plots/pull/327)  
+* Bump actions/setup-python from 5 to 6 by [@dependabot](https://github.com/dependabot)[bot] in [#339](https://github.com/arviz-devs/arviz-plots/pull/339)  
+* Bump peter-evans/create-or-update-comment from 4 to 5 by [@dependabot](https://github.com/dependabot)[bot] in [#351](https://github.com/arviz-devs/arviz-plots/pull/351)  
+* Bump actions/download-artifact from 5 to 6 by [@dependabot](https://github.com/dependabot)[bot] in [#359](https://github.com/arviz-devs/arviz-plots/pull/359)  
+* Bump release 0.7.0 by [@aloctavodia](https://github.com/aloctavodia) in [#366](https://github.com/arviz-devs/arviz-plots/pull/366)  
 
 ### Documentation
 
-* Add ref target to installation section by [@OriolAbril](https://github.com/OriolAbril) in [#295](https://github.com/arviz-devs/arviz-plots/pull/295)
-* Clean docstrings by [@aloctavodia](https://github.com/aloctavodia) in [#336](https://github.com/arviz-devs/arviz-plots/pull/336)
-* Correct a typo: exising -> existing by [@star1327p](https://github.com/star1327p) in [#342](https://github.com/arviz-devs/arviz-plots/pull/342)
-* Correct a typo: appeareance -> appearance by [@star1327p](https://github.com/star1327p) in [#349](https://github.com/arviz-devs/arviz-plots/pull/349)
-* Correct more typos in arviz-plots documentation by [@star1327p](https://github.com/star1327p) in [#350](https://github.com/arviz-devs/arviz-plots/pull/350)
-* Add link to `tests/conftest.py` file by [@star1327p](https://github.com/star1327p) in [#355](https://github.com/arviz-devs/arviz-plots/pull/355)
-* Add plot_ppc_interval to API docs by [@satwiksps](https://github.com/satwiksps) in [#365](https://github.com/arviz-devs/arviz-plots/pull/365)
-* Improve usage of quotation marks in documentation by [@star1327p](https://github.com/star1327p) in [#361](https://github.com/arviz-devs/arviz-plots/pull/361)
+* Add ref target to installation section by [@OriolAbril](https://github.com/OriolAbril) in [#295](https://github.com/arviz-devs/arviz-plots/pull/295)  
+* Clean docstrings by [@aloctavodia](https://github.com/aloctavodia) in [#336](https://github.com/arviz-devs/arviz-plots/pull/336)  
+* Correct a typo: exising -> existing by [@star1327p](https://github.com/star1327p) in [#342](https://github.com/arviz-devs/arviz-plots/pull/342)  
+* Correct a typo: appeareance -> appearance by [@star1327p](https://github.com/star1327p) in [#349](https://github.com/arviz-devs/arviz-plots/pull/349)  
+* Correct more typos in arviz-plots documentation by [@star1327p](https://github.com/star1327p) in [#350](https://github.com/arviz-devs/arviz-plots/pull/350)  
+* Add link to `tests/conftest.py` file by [@star1327p](https://github.com/star1327p) in [#355](https://github.com/arviz-devs/arviz-plots/pull/355)  
+* Add plot_ppc_interval to API docs by [@satwiksps](https://github.com/satwiksps) in [#365](https://github.com/arviz-devs/arviz-plots/pull/365)  
+* Improve usage of quotation marks in documentation by [@star1327p](https://github.com/star1327p) in [#361](https://github.com/arviz-devs/arviz-plots/pull/361)  
 
 
 ## New Contributors
@@ -380,7 +452,7 @@
 * Docstring update in add_reference_lines by [@rohanbabbar04](https://github.com/rohanbabbar04) in [#225](https://github.com/arviz-devs/arviz-plots/pull/225)
 * Correct a typo: currenly -> currently by [@star1327p](https://github.com/star1327p) in [#233](https://github.com/arviz-devs/arviz-plots/pull/233)
 * Clean gallery description for ppc plots by [@aloctavodia](https://github.com/aloctavodia) in [#232](https://github.com/arviz-devs/arviz-plots/pull/232)
-* Make example less cluncky by [@aloctavodia](https://github.com/aloctavodia) in [#234](https://github.com/arviz-devs/arviz-plots/pull/234)
+* Make example less cluncky by [@aloctavodia](https://github.com/aloctavodia) in [#234](https://github.com/arviz-devs/arviz-plots/pull/234) 
 * Add link to John K. Kruschke's Doing Bayesian Data Analysis book by [@star1327p](https://github.com/star1327p) in [#238](https://github.com/arviz-devs/arviz-plots/pull/238)
 * Add more variation to distribution examples by [@aloctavodia](https://github.com/aloctavodia) in [#242](https://github.com/arviz-devs/arviz-plots/pull/242)
 * Add style to docs by [@aloctavodia](https://github.com/aloctavodia) in [#248](https://github.com/arviz-devs/arviz-plots/pull/248)
@@ -486,6 +558,7 @@
 [Changes][v0.4.0]
 
 
+[v1.4.0]: https://github.com/arviz-devs/arviz-plots/compare/v1.3.2...v1.4.0
 [v1.3.2]: https://github.com/arviz-devs/arviz-plots/compare/v1.3.1...v1.3.2
 [v1.3.1]: https://github.com/arviz-devs/arviz-plots/compare/v1.3.0...v1.3.1
 [v1.3.0]: https://github.com/arviz-devs/arviz-plots/compare/v1.2.0...v1.3.0
