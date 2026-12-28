@@ -280,6 +280,10 @@ class PlotMatrix(PlotCollection):
             {"row_index": plot_da["row_index"], "col_index": plot_da["col_index"]}
         ] = aux_artist
 
+    def _map_handlers(self):
+        """Use matrix row and column selections for both targets and artists."""
+        return self.get_target, self.store_in_artist_da
+
     def map_upper(self, *args, **kwargs):
         """Call :meth:`~arviz_plots.PlotMatrix.map_triangle` with ``triangle="upper"``."""
         self.map_triangle(*args, triangle="upper", **kwargs)

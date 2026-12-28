@@ -505,6 +505,33 @@ class TestMap:
         assert all(var_name in pc.viz["mean"].data_vars for var_name in dataset.data_vars)
         assert all(pc.viz["mean"][var_name].size == 1 for var_name in dataset.data_vars)
 
+    def test_map_updates_stored_artist(self, dataset):
+        pc = generate_plot_collection1(dataset)
+        pc.map(map_auxiliar, "mean")
+        first = pc.get_viz("mean", "mu")
+        pc.map(map_auxiliar, "mean", data=dataset * 2)
+        assert pc.get_viz("mean", "mu") == first * 2
+
+    def test_get_viz_after_viz_modification(self, dataset):
+        pc = generate_plot_collection1(dataset)
+        pc.map(map_auxiliar, "mean")
+        means = pc.viz["mean"]
+        assert pc.get_viz("mean", "theta", hierarchy=0) != "new"
+        means["theta"] = means["theta"].copy(data=np.full(7, "new", dtype=object))
+        assert pc.get_viz("mean", "theta", hierarchy=0) == "new"
+
+    def test_map_after_aes_modification(self, dataset):
+        pc = generate_plot_collection1(dataset)
+        colors = pc.aes["color"]
+        pc.map(lambda da, target, color: color, "before")
+        assert pc.get_aes_kwargs(["color"], "theta", {"hierarchy": 0}) == {"color": "theta_C0"}
+
+        colors["theta"] = colors["theta"].copy(data=[f"new_C{i}" for i in range(7)])
+        assert pc.get_aes_kwargs(["color"], "theta", {"hierarchy": 0}) == {"color": "new_C0"}
+        pc.map(lambda da, target, color: color, "after")
+        assert pc.get_viz("before", "theta", hierarchy=0) == "theta_C0"
+        assert pc.get_viz("after", "theta", hierarchy=0) == "new_C0"
+
     def test_map_subset_nostore(self, dataset):
         pc = generate_plot_collection1(dataset)
         da_list = []
