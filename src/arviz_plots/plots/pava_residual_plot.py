@@ -7,7 +7,11 @@ from typing import Any, Literal
 
 from arviz_base import rcParams
 from arviz_base.labels import BaseLabeller
-from arviz_base.validate import validate_ci_prob, validate_dict_argument
+from arviz_base.validate import (
+    validate_ci_prob,
+    validate_dict_argument,
+    validate_sample_dims,
+)
 from arviz_stats.helper_stats import isotonic_fit
 
 from arviz_plots.plot_collection import PlotCollection
@@ -157,12 +161,7 @@ def plot_ppc_pava_residuals(
         aes_by_visuals, (plot_ppc_pava_residuals, "aes_by_visuals")
     )
     visuals = validate_dict_argument(visuals, (plot_ppc_pava_residuals, "visuals"))
-    if sample_dims is None:
-        sample_dims = ["chain", "draw"]
-    else:
-        warnings.warn(
-            "'sample_dims' is currently not supported in plot_ppc_pava and will be ignored"
-        )
+    sample_dims = validate_sample_dims(sample_dims, data=dt[group].dataset)
 
     if backend is None:
         if plot_collection is None:
@@ -193,7 +192,14 @@ def plot_ppc_pava_residuals(
         x_val_name = "x"
 
     ds_residuals = isotonic_fit(
-        dt, var_names, group, ci_prob, data_type, residuals=True, x_var=x_var
+        dt,
+        var_names,
+        group,
+        ci_prob,
+        data_type,
+        residuals=True,
+        x_var=x_var,
+        sample_dims=sample_dims,
     )
 
     plot_bknd = import_module(f".backend.{backend}", package="arviz_plots")

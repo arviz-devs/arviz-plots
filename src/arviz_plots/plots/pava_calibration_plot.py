@@ -7,7 +7,11 @@ from typing import Any, Literal
 
 from arviz_base import rcParams
 from arviz_base.labels import BaseLabeller
-from arviz_base.validate import validate_ci_prob, validate_dict_argument
+from arviz_base.validate import (
+    validate_ci_prob,
+    validate_dict_argument,
+    validate_sample_dims,
+)
 from arviz_stats.helper_stats import isotonic_fit
 from arviz_stats.ppc import warn_if_prior_predictive
 
@@ -157,12 +161,7 @@ def plot_ppc_pava(
     ci_prob = validate_ci_prob(ci_prob)
     aes_by_visuals = validate_dict_argument(aes_by_visuals, (plot_ppc_pava, "aes_by_visuals"))
     visuals = validate_dict_argument(visuals, (plot_ppc_pava, "visuals"))
-    if sample_dims is None:
-        sample_dims = ["chain", "draw"]
-    else:
-        warnings.warn(
-            "'sample_dims' is currently not supported in plot_ppc_pava and will be ignored"
-        )
+    sample_dims = validate_sample_dims(sample_dims, data=dt[group].dataset)
     if coords is not None:
         warnings.warn(
             "'coords' is currently not supported in plot_ppc_pava and will be ignored. "
@@ -186,7 +185,7 @@ def plot_ppc_pava(
 
     warn_if_prior_predictive(group)
 
-    ds_calibration = isotonic_fit(dt, var_names, group, ci_prob, data_type)
+    ds_calibration = isotonic_fit(dt, var_names, group, ci_prob, data_type, sample_dims=sample_dims)
 
     plot_bknd = import_module(f".backend.{backend}", package="arviz_plots")
 

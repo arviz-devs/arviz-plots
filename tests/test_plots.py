@@ -150,6 +150,8 @@ def test_plot_trace_axes(datatree):
         (plot_ppc_dist_pit, "ecdf_lines", "datatree"),
         (plot_ppc_pit, "ecdf_lines", "datatree"),
         (plot_ppc_rootogram, "predictive_markers", "datatree3"),
+        (plot_ppc_pava, "lines", "datatree_binary"),
+        (plot_ppc_censored, "predictive", "datatree_censored"),
     ],
 )
 def test_plot_ppc_stacked_sample_dim(request, plot, visual, data):
@@ -160,7 +162,8 @@ def test_plot_ppc_stacked_sample_dim(request, plot, visual, data):
         datatree, group="posterior_predictive", keep_dataset=True
     )
     pc = plot(stacked, sample_dims=["sample"], backend="none")
-    assert "y" in pc.viz[visual]
+    var_name = list(datatree.observed_data.data_vars)[0]
+    assert var_name in pc.viz[visual]
 
 
 @pytest.mark.parametrize("backend", ["matplotlib", "bokeh", "plotly", "none"])
