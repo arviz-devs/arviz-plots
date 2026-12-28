@@ -715,14 +715,16 @@ def test_plot_khat(datatree_with_loo, threshold, visuals):
     ),
     envelope_prob=envelope_prob_value,
     coverage=st.booleans(),
+    circ_var_names=st.sampled_from((None, "y")),
 )
-def test_plot_loo_pit(datatree, envelope_prob, coverage, visuals):
+def test_plot_loo_pit(datatree, envelope_prob, coverage, visuals, circ_var_names):
     pc = plot_loo_pit(
         datatree,
         backend="none",
         envelope_prob=envelope_prob,
         coverage=coverage,
         visuals=visuals,
+        circ_var_names=circ_var_names,
     )
     assert "plot" in pc.viz.children
     for visual, value in visuals.items():
@@ -1222,14 +1224,16 @@ def test_plot_ppc_rootogram(datatree3, ci_prob, visuals):
     ),
     coverage=st.booleans(),
     envelope_prob=envelope_prob_value,
+    circ_var_names=st.sampled_from((None, "y")),
 )
-def test_plot_ppc_pit(datatree, coverage, envelope_prob, visuals):
+def test_plot_ppc_pit(datatree, coverage, envelope_prob, visuals, circ_var_names):
     pc = plot_ppc_pit(
         datatree,
         backend="none",
         coverage=coverage,
         envelope_prob=envelope_prob,
         visuals=visuals,
+        circ_var_names=circ_var_names,
     )
     assert "plot" in pc.viz.children
     for visual, value in visuals.items():
@@ -1398,14 +1402,16 @@ def test_plot_psense_quantities(datatree, quantities, mcse, visuals):
         },
     ),
     envelope_prob=envelope_prob_value,
+    circ_var_names=st.sampled_from((None, "mu", ["mu", "theta"])),
 )
-def test_plot_rank(datatree, envelope_prob, visuals):
+def test_plot_rank(datatree, envelope_prob, visuals, circ_var_names):
     pc = plot_rank(
         datatree,
         backend="none",
         method="mtc_c",
         envelope_prob=envelope_prob,
         visuals=visuals,
+        circ_var_names=circ_var_names,
     )
     assert "plot" in pc.viz.children
     for visual, value in visuals.items():
@@ -1430,8 +1436,9 @@ def test_plot_rank(datatree, envelope_prob, visuals):
     kind=kind_value,
     compact=st.booleans(),
     combined=st.booleans(),
+    circ_var_names=st.sampled_from((None, "mu")),
 )
-def test_plot_rank_dist(datatree, kind, compact, combined, visuals):
+def test_plot_rank_dist(datatree, kind, compact, combined, visuals, circ_var_names):
     pc = plot_rank_dist(
         datatree,
         var_names=["mu"],
@@ -1440,6 +1447,7 @@ def test_plot_rank_dist(datatree, kind, compact, combined, visuals):
         compact=compact,
         combined=combined,
         visuals=visuals,
+        circ_var_names=circ_var_names,
     )
     assert "plot" in pc.viz.children
     for visual, value in visuals.items():

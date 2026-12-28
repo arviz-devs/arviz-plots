@@ -36,6 +36,7 @@ def plot_rank_dist(
     group="posterior",
     coords=None,
     sample_dims=None,
+    circ_var_names=None,
     compact=True,
     thin=None,
     combined=False,
@@ -88,6 +89,10 @@ def plot_rank_dist(
     sample_dims : str or sequence of hashable, optional
         Dimensions to reduce unless mapped to an aesthetic.
         Defaults to ``rcParams["data.sample_dims"]``
+    circ_var_names : str or list of str, optional
+        Variables that are angles in radians. They are ranked as deviations from their
+        circular mean over all chains, so the result does not depend on how the angles
+        are represented.
     thin : bool, default None
         Whether to thin the data before plotting. This
         argument has no effect and it will be removed in future versions.
@@ -374,6 +379,7 @@ def plot_rank_dist(
         coords=coords,
         thin=thin,
         sample_dims=sample_dims,
+        circ_var_names=circ_var_names,
         envelope_prob=envelope_prob,
         plot_collection=plot_collection,
         labeller=labeller,

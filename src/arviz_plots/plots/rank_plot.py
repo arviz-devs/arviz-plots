@@ -14,6 +14,7 @@ from arviz_base.validate import (
     validate_or_use_rcparam,
     validate_sample_dims,
 )
+from arviz_stats.base.circular_utils import circular_diff, circular_mean
 
 from arviz_plots.plot_collection import PlotCollection
 from arviz_plots.plots.utils import (
@@ -44,6 +45,7 @@ def plot_rank(
     group="posterior",
     coords=None,
     sample_dims=None,
+    circ_var_names=None,
     envelope_prob=None,
     method="mtc_c",
     thin=None,
@@ -105,6 +107,10 @@ def plot_rank(
     sample_dims : str or sequence of hashable, optional
         Dimensions to reduce unless mapped to an aesthetic.
         Defaults to ``rcParams["data.sample_dims"]``
+    circ_var_names : str or list of str, optional
+        Variables that are angles in radians. They are ranked as deviations from their
+        circular mean over all chains, so the result does not depend on how the angles
+        are represented.
     envelope_prob : float, optional
         Indicates the probability threshold to highlight points.
         Defaults to ``rcParams["stats.envelope_prob"]``.
@@ -193,9 +199,10 @@ def plot_rank(
     distribution = process_group_variables_coords(
         dt, group=group, var_names=var_names, filter_vars=filter_vars, coords=coords
     )
+    sample_dims = validate_sample_dims(sample_dims, data=distribution)
+    distribution = _center_circular(distribution, circ_var_names, sample_dims)
     warn_low_ess(distribution, sample_dims)
 
-    sample_dims = validate_sample_dims(sample_dims, data=distribution)
     ecdf_dims = ["draw"]
 
     sample_size = np.prod([len(distribution[dims]) for dims in ecdf_dims])
@@ -372,3 +379,19 @@ def plot_rank(
         )
 
     return plot_collection
+
+
+def _center_circular(distribution, circ_var_names, sample_dims):
+    """Replace angles by their wrapped deviations from the pooled circular mean."""
+    circ_var_names = [circ_var_names] if isinstance(circ_var_names, str) else circ_var_names or []
+    missing = [var for var in circ_var_names if var not in distribution.data_vars]
+    if missing:
+        raise KeyError(f"circ_var_names not found in the plotted variables: {missing}")
+    return distribution.assign(
+        {
+            var: circular_diff(
+                distribution[var], circular_mean(distribution[var], dims=sample_dims)
+            )
+            for var in circ_var_names
+        }
+    )
