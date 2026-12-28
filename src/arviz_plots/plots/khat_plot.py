@@ -18,7 +18,6 @@ from arviz_plots.plots.utils import (
     filter_aes,
     format_coords_as_labels,
     get_visual_kwargs,
-    set_wrap_layout,
 )
 from arviz_plots.visuals import (
     annotate_xy,
@@ -242,7 +241,6 @@ def plot_khat(
             )
         else:
             pc_kwargs.setdefault("cols", [])
-            pc_kwargs = set_wrap_layout(pc_kwargs, plot_bknd, distribution)
 
             plot_collection = PlotCollection.wrap(
                 distribution,

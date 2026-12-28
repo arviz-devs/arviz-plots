@@ -103,6 +103,55 @@ class TestFaceting:
         assert all(var_name in pc.viz["plot"].data_vars for var_name in ("theta", "eta"))
 
 
+class TestAutoFigsize:
+    """Tests automatic figsize scaling in PlotCollection.wrap and .grid."""
+
+    @pytest.mark.parametrize(
+        "method,kwargs,expected_shape",
+        [
+            ("wrap", {"cols": ["hierarchy"], "col_wrap": 4}, (2, 4)),
+            ("wrap", {"cols": ["hierarchy"], "col_wrap": None}, (3, 3)),
+            ("grid", {"rows": ["hierarchy"], "cols": ["chain"]}, (7, 3)),
+        ],
+    )
+    def test_auto_scale_figsize(self, dataset, method, kwargs, expected_shape):
+        import matplotlib.pyplot as plt
+
+        from arviz_plots.backend.matplotlib import scale_fig_size
+
+        try:
+            pc = getattr(PlotCollection, method)(
+                dataset[["theta", "eta"]], backend="matplotlib", **kwargs
+            )
+            fig = pc.viz["figure"].item()
+            n_rows, n_cols = expected_shape
+            expected_dots = scale_fig_size(None, rows=n_rows, cols=n_cols, figsize_units="inches")
+            assert np.allclose(fig.get_size_inches(), np.asarray(expected_dots) / fig.dpi)
+        finally:
+            plt.close("all")
+
+    @pytest.mark.parametrize(
+        "method,kwargs",
+        [("wrap", {"cols": ["hierarchy"]}), ("grid", {"cols": ["chain"]})],
+    )
+    def test_explicit_figsize_preserved(self, dataset, method, kwargs):
+        import matplotlib.pyplot as plt
+
+        figure_kwargs = {"figsize": (6, 3)}
+        try:
+            pc = getattr(PlotCollection, method)(
+                dataset[["theta", "eta"]],
+                backend="matplotlib",
+                figure_kwargs=figure_kwargs,
+                **kwargs,
+            )
+            fig = pc.viz["figure"].item()
+            assert np.allclose(fig.get_size_inches(), (6, 3))
+            assert figure_kwargs == {"figsize": (6, 3)}
+        finally:
+            plt.close("all")
+
+
 class TestProvidedTargets:
     """Tests binding PlotCollection facets to preexisting plot objects."""
 

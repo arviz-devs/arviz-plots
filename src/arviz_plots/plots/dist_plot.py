@@ -1,7 +1,6 @@
 """dist plot code."""
 
 from collections.abc import Mapping, Sequence
-from importlib import import_module
 from typing import Any, Literal
 
 import arviz_stats
@@ -23,7 +22,6 @@ from arviz_plots.plots.utils import (
     filter_aes_full,
     get_visual_kwargs,
     process_group_variables_coords,
-    set_wrap_layout,
 )
 from arviz_plots.visuals import (
     annotate_xy,
@@ -271,8 +269,6 @@ def plot_dist(
         else:
             backend = plot_collection.backend
 
-    plot_bknd = import_module(f".backend.{backend}", package="arviz_plots")
-
     if rope:
         rope_dataset = references_to_dataset(
             rope, distribution, sample_dims=sample_dims, ref_dim="band_dim"
@@ -296,8 +292,6 @@ def plot_dist(
             pc_kwargs["aes"] = pc_kwargs.get("aes", {}).copy()
             pc_kwargs["aes"].setdefault("color", ["model"])
             pc_kwargs["aes"].setdefault("y", ["model"])
-
-        pc_kwargs = set_wrap_layout(pc_kwargs, plot_bknd, distribution)
 
         plot_collection = PlotCollection.wrap(
             distribution,

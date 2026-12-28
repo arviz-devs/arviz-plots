@@ -1,7 +1,6 @@
 """Contain functions for Bayes Factor plotting."""
 
 from collections.abc import Mapping, Sequence
-from importlib import import_module
 from typing import Any, Literal
 
 import numpy as np
@@ -15,7 +14,6 @@ from arviz_plots.plots.dist_plot import plot_dist
 from arviz_plots.plots.utils import (
     get_visual_kwargs,
     process_group_variables_coords,
-    set_wrap_layout,
 )
 
 
@@ -153,8 +151,6 @@ def plot_prior_posterior(
         else:
             backend = plot_collection.backend
 
-    plot_bknd = import_module(f".backend.{backend}", package="arviz_plots")
-
     def _extract_prior_posterior_dataset(target_dt):
         sample_dims_prior = validate_sample_dims(sample_dims, data=target_dt.prior)
         sample_dims_post = validate_sample_dims(sample_dims, data=target_dt.posterior)
@@ -237,8 +233,6 @@ def plot_prior_posterior(
                 if dim not in set(sample_dims).union({"group", "model"})
             ],
         )
-
-        pc_kwargs = set_wrap_layout(pc_kwargs, plot_bknd, distribution)
 
         plot_collection = PlotCollection.wrap(
             distribution,

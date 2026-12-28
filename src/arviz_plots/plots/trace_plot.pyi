@@ -17,7 +17,6 @@ from arviz_plots.plots.utils import (
     get_group,
     get_visual_kwargs,
     process_group_variables_coords,
-    set_wrap_layout,
 )
 from arviz_plots.visuals import labelled_title, labelled_x, line, ticklabel_props, trace_rug
 

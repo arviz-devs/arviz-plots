@@ -13,7 +13,7 @@ from xarray import Dataset, DataTree
 
 from arviz_plots.plot_collection import PlotCollection
 from arviz_plots.plots.dist_plot import plot_dist
-from arviz_plots.plots.utils import filter_aes, get_visual_kwargs, set_grid_layout
+from arviz_plots.plots.utils import filter_aes, get_visual_kwargs
 from arviz_plots.visuals import labelled_title, labelled_y, scatter_xy, vline
 
 from .plot_collection import PlotCollection

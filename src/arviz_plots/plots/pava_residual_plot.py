@@ -2,7 +2,6 @@
 
 import warnings
 from collections.abc import Mapping, Sequence
-from importlib import import_module
 from typing import Any, Literal
 
 from arviz_base import rcParams
@@ -11,7 +10,7 @@ from arviz_base.validate import validate_ci_prob, validate_dict_argument
 from arviz_stats.helper_stats import isotonic_fit
 
 from arviz_plots.plot_collection import PlotCollection
-from arviz_plots.plots.utils import filter_aes, get_visual_kwargs, set_wrap_layout
+from arviz_plots.plots.utils import filter_aes, get_visual_kwargs
 from arviz_plots.visuals import (
     fill_between_y,
     labelled_title,
@@ -196,14 +195,11 @@ def plot_ppc_pava_residuals(
         dt, var_names, group, ci_prob, data_type, residuals=True, x_var=x_var
     )
 
-    plot_bknd = import_module(f".backend.{backend}", package="arviz_plots")
-
     if plot_collection is None:
         pc_kwargs["figure_kwargs"] = pc_kwargs.get("figure_kwargs", {}).copy()
 
         pc_kwargs["aes"] = pc_kwargs.get("aes", {}).copy()
         pc_kwargs.setdefault("cols", ["__variable__"])
-        pc_kwargs = set_wrap_layout(pc_kwargs, plot_bknd, ds_residuals)
 
         plot_collection = PlotCollection.wrap(
             ds_residuals,

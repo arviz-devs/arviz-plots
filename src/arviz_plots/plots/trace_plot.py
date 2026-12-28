@@ -1,7 +1,6 @@
 """Trace plot code."""
 
 from collections.abc import Mapping, Sequence
-from importlib import import_module
 from typing import Any, Literal
 
 import numpy as np
@@ -15,7 +14,6 @@ from arviz_plots.plots.utils import (
     get_group,
     get_visual_kwargs,
     process_group_variables_coords,
-    set_wrap_layout,
     warn_low_ess,
 )
 from arviz_plots.visuals import labelled_title, labelled_x, line, ticklabel_props, trace_rug
@@ -128,8 +126,6 @@ def plot_trace(
         else:
             backend = plot_collection.backend
 
-    plot_bknd = import_module(f".backend.{backend}", package="arviz_plots")
-
     if plot_collection is None:
         pc_kwargs["aes"] = pc_kwargs.get("aes", {}).copy()
         if "chain" in distribution:
@@ -140,7 +136,6 @@ def plot_trace(
         )
         pc_kwargs["figure_kwargs"] = pc_kwargs.get("figure_kwargs", {}).copy()
         aux_dim_list = [dim for dim in pc_kwargs["cols"] if dim != "__variable__"]
-        pc_kwargs = set_wrap_layout(pc_kwargs, plot_bknd, distribution)
         pc_kwargs["figure_kwargs"].setdefault("sharex", True)
         plot_collection = PlotCollection.wrap(
             distribution,
