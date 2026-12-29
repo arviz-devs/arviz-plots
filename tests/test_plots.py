@@ -6,6 +6,7 @@ import pytest
 import xarray as xr
 from arviz_base import extract, from_dict, rc_context
 from arviz_base.labels import MapLabeller
+from arviz_stats import summary
 from scipy.stats import circmean
 
 from arviz_plots import (
@@ -373,6 +374,9 @@ class TestPlots:  # pylint: disable=too-many-public-methods
             ci = pc.viz["credible_interval"]["theta"].item()["x"]
             assert np.isnan(ci).sum() == 1
             assert ci[1] == np.pi and ci[3] == -np.pi
+            # same ETI as summary
+            eti = summary(dt, circ_var_names="theta", kind="stats", round_to="none")
+            np.testing.assert_allclose(ci[[0, 4]], eti.loc["theta", ["eti89_lb", "eti89_ub"]])
             # the KDE wraps around, so both ends have the same density
             dens = pc.viz["dist"]["theta"].item()["y"]
             assert dens[0] == pytest.approx(dens[-1], rel=0.05)
@@ -382,8 +386,8 @@ class TestPlots:  # pylint: disable=too-many-public-methods
         dt = from_dict({"posterior": {"theta": rng.vonmises(0, 4, size=(4, 100))}})
         with pytest.raises(ValueError, match="kind='kde'"):
             plot_dist(dt, backend=backend, kind="hist", circ_var_names="theta")
-        with pytest.raises(ValueError, match="point_estimate='mean'"):
-            plot_dist(dt, backend=backend, point_estimate="median", circ_var_names="theta")
+        with pytest.raises(KeyError, match="circ_var_names"):
+            plot_dist(dt, backend=backend, circ_var_names="phi")
 
     @pytest.mark.parametrize("kind", ["kde", "hist", "ecdf"])
     def test_plot_dist_dataarray(self, datatree, backend, kind):

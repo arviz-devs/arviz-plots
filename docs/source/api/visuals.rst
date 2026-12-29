@@ -22,6 +22,7 @@ Data plotting elements
    multiple_lines
    line_xy
    line_x
+   line_x_circular
    scatter_xy
    scatter_x
    scatter_xy

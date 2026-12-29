@@ -329,8 +329,11 @@ def test_plot_convergence_dist(datatree, diagnostics, kind, ref_line, visuals):
     ci_kind=ci_kind_value,
     point_estimate=point_estimate_value,
     rope_value=rope_value,
+    circ_var_names=st.sampled_from((None, "mu")),
 )
-def test_plot_dist(datatree, kind, ci_kind, point_estimate, rope_value, visuals):
+def test_plot_dist(datatree, kind, ci_kind, point_estimate, rope_value, visuals, circ_var_names):
+    if kind != "kde":
+        circ_var_names = None
     pc = plot_dist(
         datatree,
         backend="none",
@@ -339,6 +342,7 @@ def test_plot_dist(datatree, kind, ci_kind, point_estimate, rope_value, visuals)
         point_estimate=point_estimate,
         rope=rope_value,
         visuals=visuals,
+        circ_var_names=circ_var_names,
     )
     assert "plot" in pc.viz.children
     for visual, value in visuals.items():

@@ -5,7 +5,6 @@ from importlib import import_module
 from typing import Any, Literal
 
 import arviz_stats
-import numpy as np
 import xarray as xr
 from arviz_base import rcParams, references_to_dataset
 from arviz_base.validate import (
@@ -15,7 +14,8 @@ from arviz_base.validate import (
     validate_sample_dims,
 )
 from arviz_stats import ci_in_rope
-from xarray.core.groupby import DataArrayGroupBy
+from arviz_stats.base.circular_utils import circular_diff, circular_mean
+from arviz_stats.validate import validate_circ_var_names
 
 from arviz_plots.plot_collection import PlotCollection
 from arviz_plots.plots.utils import (
@@ -43,13 +43,6 @@ from arviz_plots.visuals import (
     step_hist,
     vspan,
 )
-
-
-def _circular_mean(da, dim=None):
-    """Circular mean of angles in radians, as the direction of the mean unit vector."""
-    if isinstance(da, DataArrayGroupBy):
-        return da.map(_circular_mean, dim=dim)
-    return np.arctan2(np.sin(da).mean(dim), np.cos(da).mean(dim))
 
 
 def plot_dist(
@@ -143,10 +136,10 @@ def plot_dist(
         Indicates the probability that should be contained within the plotted credible interval.
         Defaults to ``rcParams["stats.ci_prob"]``
     circ_var_names : str or sequence of str, optional
-        Circular variables, in radians in [-π, π]. For these variables, the KDE wraps around
-        the circle; the point estimate is the circular mean and the credible interval is the
-        circular HDI. `ci_kind` is ignored for these variables. Only ``kind="kde"`` and
-        ``point_estimate="mean"`` are supported for circular variables.
+        Circular variables, in radians. For these variables the KDE wraps around the circle,
+        the mean is the circular mean, and the median, mode and credible interval are computed
+        on deviations from the circular mean, as in :func:`arviz_stats.summary`. Only
+        ``kind="kde"`` is supported for circular variables.
     plot_collection : PlotCollection, optional
     backend : {"matplotlib", "bokeh"}, optional
     labeller : labeller, optional
@@ -281,22 +274,16 @@ def plot_dist(
         dt, group=group, var_names=var_names, filter_vars=filter_vars, coords=coords
     )
     sample_dims = validate_sample_dims(sample_dims, data=distribution)
-    if circ_var_names is None:
-        circ_var_names = []
-    elif isinstance(circ_var_names, str):
-        circ_var_names = [circ_var_names]
-    circ_var_names = [var_name for var_name in circ_var_names if var_name in distribution]
+    circ_var_names = validate_circ_var_names(circ_var_names, distribution)
     linear_var_names = [
         var_name for var_name in distribution.data_vars if var_name not in circ_var_names
     ]
+    centered = distribution
     if circ_var_names:
         if kind not in ("auto", "kde"):
             raise ValueError(f"Circular variables only support kind='kde', got kind='{kind}'.")
-        if point_estimate != "mean":
-            raise ValueError(
-                "Circular variables only support point_estimate='mean', "
-                f"got point_estimate='{point_estimate}'."
-            )
+        center = circular_mean(distribution[circ_var_names], dims=sample_dims)
+        centered = distribution.assign(circular_diff(distribution[circ_var_names], center))
     if backend is None:
         if plot_collection is None:
             backend = rcParams["plot.backend"]
@@ -356,13 +343,12 @@ def plot_dist(
         distribution[linear_var_names], density_reduce, density_active, kind=kind, stats=stats
     )
     if circ_var_names:
-        circ_stats = {**stats, "dist": {**stats.get("dist", {}), "circular": True}}
         circ_density = compute_dist(
             distribution[circ_var_names],
             density_reduce,
             density_active,
             kind="kde",
-            stats=circ_stats,
+            stats={"dist": {"circular": True}},
         )
         density = xr.merge((density, circ_density), compat="override", join="outer")
     kind_var_map = {
@@ -516,22 +502,13 @@ def plot_dist(
             ci_stats_kwargs["prob"] = ci_prob
             ci = _compute_func(
                 arviz_stats.eti if ci_kind == "eti" else arviz_stats.hdi,
-                distribution,
+                centered,
                 active_dims=ci_active,
                 reduce_dims=ci_reduce,
-                var_names=linear_var_names,
                 kwargs=ci_stats_kwargs,
             )
             if circ_var_names:
-                circ_ci = _compute_func(
-                    arviz_stats.hdi,
-                    distribution,
-                    active_dims=ci_active,
-                    reduce_dims=ci_reduce,
-                    var_names=circ_var_names,
-                    kwargs={**ci_stats_kwargs, "circular": True},
-                )
-                ci = xr.merge((ci, circ_ci), compat="override", join="outer")
+                ci = ci.assign(circular_diff(ci[circ_var_names] + center, 0))
 
         if "color" not in ci_aes:
             ci_kwargs.setdefault("color", "B2")
@@ -563,21 +540,17 @@ def plot_dist(
             }[point_estimate]
             point = _compute_func(
                 pe_func,
-                distribution,
+                distribution if point_estimate == "mean" else centered,
                 active_dims=pe_active,
                 reduce_dims=pe_reduce,
-                var_names=linear_var_names,
+                var_names=linear_var_names if point_estimate == "mean" else None,
                 kwargs=pe_stats_kwargs,
             )
-            if circ_var_names:
-                circ_point = _compute_func(
-                    _circular_mean,
-                    distribution,
-                    active_dims=pe_active,
-                    reduce_dims=pe_reduce,
-                    var_names=circ_var_names,
-                )
+            if circ_var_names and point_estimate == "mean":
+                circ_point = circular_mean(distribution[circ_var_names], dims=pe_reduce)
                 point = xr.merge((point, circ_point), compat="override", join="outer")
+            elif circ_var_names:
+                point = point.assign(circular_diff(point[circ_var_names] + center, 0))
 
     if pe_kwargs is not False:
         if "color" not in pe_aes:
