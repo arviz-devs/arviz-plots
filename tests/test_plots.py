@@ -4,8 +4,10 @@
 import numpy as np
 import pytest
 import xarray as xr
-from arviz_base import extract, rc_context
+from arviz_base import extract, from_dict, rc_context
 from arviz_base.labels import MapLabeller
+from arviz_stats import summary
+from scipy.stats import circmean
 
 from arviz_plots import (
     PlotCollection,
@@ -357,6 +359,35 @@ class TestPlots:  # pylint: disable=too-many-public-methods
         else:
             pytest.skip("Backend has no rendered legend")
         assert markers[-len(expected) :] == expected
+
+    def test_plot_dist_circular(self, backend):
+        rng = np.random.default_rng(0)
+        theta = rng.vonmises(np.pi, 4, size=(4, 500))
+        dt = from_dict({"posterior": {"theta": theta, "mu": rng.normal(size=(4, 500))}})
+        pc = plot_dist(dt, backend=backend, circ_var_names="theta")
+        assert "theta" in pc.viz["credible_interval"].data_vars
+        if backend == "none":
+            # circular mean, compared with scipy; the linear mean is near 0
+            point = pc.viz["point_estimate"]["theta"].item()["x"][0]
+            assert np.cos(point - circmean(theta, low=-np.pi, high=np.pi)) > 1 - 1e-8
+            # the interval goes through ±π, so it is drawn as two segments
+            ci = pc.viz["credible_interval"]["theta"].item()["x"]
+            assert np.isnan(ci).sum() == 1
+            assert ci[1] == np.pi and ci[3] == -np.pi
+            # same ETI as summary
+            eti = summary(dt, circ_var_names="theta", kind="stats", round_to="none")
+            np.testing.assert_allclose(ci[[0, 4]], eti.loc["theta", ["eti89_lb", "eti89_ub"]])
+            # the KDE wraps around, so both ends have the same density
+            dens = pc.viz["dist"]["theta"].item()["y"]
+            assert dens[0] == pytest.approx(dens[-1], rel=0.05)
+
+    def test_plot_dist_circular_unsupported(self, backend):
+        rng = np.random.default_rng(0)
+        dt = from_dict({"posterior": {"theta": rng.vonmises(0, 4, size=(4, 100))}})
+        with pytest.raises(ValueError, match="kind='kde'"):
+            plot_dist(dt, backend=backend, kind="hist", circ_var_names="theta")
+        with pytest.raises(KeyError, match="circ_var_names"):
+            plot_dist(dt, backend=backend, circ_var_names="phi")
 
     @pytest.mark.parametrize("kind", ["kde", "hist", "ecdf"])
     def test_plot_dist_dataarray(self, datatree, backend, kind):

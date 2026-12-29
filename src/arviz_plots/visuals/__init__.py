@@ -88,6 +88,18 @@ def line_x(da, target, y=None, **kwargs):
     return plot_backend.line(da, y, target, **kwargs)
 
 
+def line_x_circular(da, target, y=None, **kwargs):
+    """Plot an interval along the x axis that may wrap around the circle at ±π.
+
+    If the lower bound is larger than the upper bound, the interval goes through ±π
+    and it is drawn as two segments, from the lower bound to π and from -π to the upper bound.
+    """
+    lower, upper = da.values
+    if lower > upper:
+        da = xr.DataArray([lower, np.pi, np.nan, -np.pi, upper])
+    return line_x(da, target, y=y, **kwargs)
+
+
 def line(da, target, xname=None, **kwargs):
     """Plot a line along the y axis with x being the range of len(y)."""
     if len(da.shape) != 1:
