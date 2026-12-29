@@ -15,6 +15,7 @@ from arviz_base.validate import (
     validate_sample_dims,
 )
 from arviz_stats.base.circular_utils import circular_diff, circular_mean
+from arviz_stats.validate import validate_circ_var_names
 
 from arviz_plots.plot_collection import PlotCollection
 from arviz_plots.plots.utils import (
@@ -383,10 +384,7 @@ def plot_rank(
 
 def _center_circular(distribution, circ_var_names, sample_dims):
     """Replace angles by their wrapped deviations from the pooled circular mean."""
-    circ_var_names = [circ_var_names] if isinstance(circ_var_names, str) else circ_var_names or []
-    missing = [var for var in circ_var_names if var not in distribution.data_vars]
-    if missing:
-        raise KeyError(f"circ_var_names not found in the plotted variables: {missing}")
+    circ_var_names = validate_circ_var_names(circ_var_names, distribution)
     return distribution.assign(
         {
             var: circular_diff(

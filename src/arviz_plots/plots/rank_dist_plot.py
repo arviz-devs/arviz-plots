@@ -92,7 +92,8 @@ def plot_rank_dist(
     circ_var_names : str or list of str, optional
         Variables that are angles in radians. They are ranked as deviations from their
         circular mean over all chains, so the result does not depend on how the angles
-        are represented.
+        are represented. Their marginal distributions use a circular KDE, so only
+        ``kind="kde"`` is supported for them.
     thin : bool, default None
         Whether to thin the data before plotting. This
         argument has no effect and it will be removed in future versions.
@@ -346,6 +347,7 @@ def plot_rank_dist(
         coords=coords,
         sample_dims=sample_dims,
         kind=kind,
+        circ_var_names=circ_var_names,
         plot_collection=plot_collection,
         labeller=labeller,
         aes_by_visuals={"dist": aes_by_visuals.get("dist", {})},

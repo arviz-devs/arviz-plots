@@ -1439,6 +1439,8 @@ def test_plot_rank(datatree, envelope_prob, visuals, circ_var_names):
     circ_var_names=st.sampled_from((None, "mu")),
 )
 def test_plot_rank_dist(datatree, kind, compact, combined, visuals, circ_var_names):
+    if kind != "kde":
+        circ_var_names = None
     pc = plot_rank_dist(
         datatree,
         var_names=["mu"],

@@ -89,6 +89,9 @@ def test_plot_rank_circular(plot):
     dt = from_dict({"posterior": {"theta": theta}})
     pc = plot(dt, backend="none", circ_var_names="theta")
     assert pc.viz["suspicious_points"]["theta"].item()["x"].size == 0
+    if plot is plot_rank_dist:
+        for chain in pc.viz["dist"]["theta"]:
+            assert np.max(chain.item()["x"]) <= np.pi
 
 
 @pytest.mark.parametrize(
