@@ -131,3 +131,24 @@ def test_scatter_x_flattens_sample_dims(figure):
     renderer = scatter_x(da, figure, marker="|")
     assert_array_equal(renderer.data_source.data["x"], np.arange(6.0))
     assert_array_equal(renderer.data_source.data["y"], np.zeros(6))
+
+
+def test_polar_per_plot():
+    from bokeh.models import AnnularWedge
+
+    from arviz_plots.backend.bokeh import create_plotting_grid, hist, line, xticks, ylim
+
+    _, plots = create_plotting_grid(2, 1, 2, polar=[[True, False]])
+    renderer = line(np.array([0, np.pi / 2]), np.array([1.0, 1.0]), plots[0])
+    x, y = renderer.data_source.data["x"], renderer.data_source.data["y"]
+    assert x.size > 2
+    assert_array_equal(np.round(np.hypot(x, y), 12), 1)
+    renderer = hist(np.array([1.0, 2.0]), np.array([0.0, 1.0]), np.array([1.0, 2.0]), plots[0])
+    assert isinstance(renderer.glyph, AnnularWedge)
+    ylim((0, 2), plots[0])
+    assert plots[0].x_range.end == pytest.approx(2.4)
+    xticks([0, np.pi], ["0", "π"], plots[0])
+    (labels,) = plots[0].select(name="polar_angle_labels")
+    assert labels.data_source.data["text"] == ["0", "π"]
+    renderer = line(np.array([0, np.pi / 2]), np.array([1.0, 1.0]), plots[1])
+    assert_array_equal(renderer.data_source.data["x"], [0, np.pi / 2])

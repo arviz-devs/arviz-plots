@@ -22,7 +22,8 @@ def hist(da, target, **kwargs):
     The input argument `da` is split into l_e, r_e and y using the dimension ``plot_axis``.
     """
     plot_backend = backend_from_object(target)
-    bottom = kwargs.pop("y", 0)
+    bottom = np.asarray(kwargs.pop("y", 0))
+    bottom = bottom.item() if bottom.size == 1 else bottom
     y = da.sel(plot_axis="histogram").values
     return plot_backend.hist(
         y,
@@ -317,7 +318,7 @@ def set_xlim(da, target, limits, **kwargs):
 def set_ylim(da, target, limits, **kwargs):
     """Set y-axis limits."""
     if isinstance(limits, xr.DataArray):
-        limits = limits.item()
+        limits = limits.item() if limits.size == 1 else limits.values
     plot_backend = backend_from_object(target)
     plot_backend.ylim(limits, target, **kwargs)
     return target

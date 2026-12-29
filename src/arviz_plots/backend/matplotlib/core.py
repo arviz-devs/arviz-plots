@@ -23,7 +23,7 @@ from matplotlib.text import Text
 
 from arviz_plots.backend.alias_utils import create_aesthetic_handlers
 from arviz_plots.backend.none import get_default_aes as get_agnostic_default_aes
-from arviz_plots.backend.utils import color_limits
+from arviz_plots.backend.utils import color_limits, interpolate_segments, step_vertices
 
 
 class UnsetDefault:
@@ -280,7 +280,9 @@ def create_plotting_grid(
         Units in which `figsize` is given.
     squeeze : bool, default True
     sharex, sharey : bool, default False
-    polar : bool
+    polar : bool or array-like of bool, default False
+        Whether to use polar axes, for all plots or per plot with shape ``(rows, cols)``.
+        On polar plots ``x`` is the angle in radians and ``y`` the radius.
     width_ratios : list, optional
     height_ratios : list, optional
     plot_hspace : float, optional
@@ -297,7 +299,8 @@ def create_plotting_grid(
     if subplot_kws is None:
         subplot_kws = {}
     subplot_kws = subplot_kws.copy()
-    if polar:
+    polar = np.broadcast_to(polar, (rows, cols))
+    if polar.all():
         subplot_kws["projection"] = "polar"
     if plot_hspace is not None:
         kwargs["gridspec_kw"] = kwargs.get("gridspec_kw", {}).copy()
@@ -321,6 +324,13 @@ def create_plotting_grid(
         subplot_kw=subplot_kws,
         **kwargs,
     )
+    if polar.any() and not polar.all():
+        axes_2d = np.reshape(axes, (rows, cols))
+        for idx in zip(*np.nonzero(polar)):
+            spec = axes_2d[idx].get_subplotspec()
+            axes_2d[idx].remove()
+            axes_2d[idx] = fig.add_subplot(spec, projection="polar", **subplot_kws)
+        axes = np.reshape(axes_2d, np.shape(axes))
     extra = (rows * cols) - number
     if extra > 0:
         for i, ax in enumerate(axes.ravel("C")):
@@ -331,6 +341,11 @@ def create_plotting_grid(
 
 
 # helper functions
+def _is_polar(target):
+    """Whether `target` has polar axes."""
+    return target.name == "polar"
+
+
 def _filter_kwargs(kwargs, visual, artist_kws):
     """Filter a dictionary to remove all keys whose values are ``unset``.
 
@@ -371,6 +386,14 @@ def hist(
             edgecolor = color
     bottom = np.full_like(height, bottom)
     kwargs = {"color": facecolor, "edgecolor": edgecolor, "alpha": alpha}
+    if _is_polar(target):
+        return target.bar(
+            (l_e + r_e) / 2,
+            height - bottom,
+            width=r_e - l_e,
+            bottom=bottom,
+            **_filter_kwargs(kwargs, None, artist_kws),
+        )
     return target.fill_between(
         np.r_[l_e, r_e[-1]],
         np.r_[height, height[-1]],
@@ -437,6 +460,8 @@ def line(x, y, target, *, color=unset, alpha=unset, width=unset, linestyle=unset
     """Interface to matplotlib for a line plot."""
     artist_kws.setdefault("zorder", 2)
     kwargs = {"color": color, "alpha": alpha, "linewidth": width, "linestyle": linestyle}
+    if _is_polar(target):
+        x, y = interpolate_segments(x, y)
     return target.plot(x, y, **_filter_kwargs(kwargs, Line2D, artist_kws))[0]
 
 
@@ -509,7 +534,15 @@ def step(
     step_mode=unset,
     **artist_kws,
 ):
-    """Interface to matplotlib for a step line."""
+    """Interface to matplotlib for a step line.
+
+    On polar plots the line always steps after each point, as for histograms.
+    """
+    if _is_polar(target):
+        x, y = step_vertices(x, y)
+        return line(
+            x, y, target, color=color, alpha=alpha, width=width, linestyle=linestyle, **artist_kws
+        )
     artist_kws.setdefault("zorder", 2)
     kwargs = {"color": color, "alpha": alpha, "linewidth": width, "linestyle": linestyle}
     if step_mode is not unset:
@@ -558,6 +591,10 @@ def text(
 def fill_between_y(x, y_bottom, y_top, target, **artist_kws):
     """Fill the area between y_bottom and y_top."""
     artist_kws.setdefault("linewidth", 0)
+    if _is_polar(target):
+        x = np.atleast_1d(x)
+        _, y_bottom = interpolate_segments(x, np.broadcast_to(y_bottom, x.shape))
+        x, y_top = interpolate_segments(x, np.broadcast_to(y_top, x.shape))
     return target.fill_between(x, y_bottom, y_top, **artist_kws)
 
 
@@ -636,7 +673,13 @@ def xlabel(string, target, *, size=unset, color=unset, **artist_kws):
 
 @expand_aesthetic_aliases
 def xticks(ticks, labels, target, *, rotation=unset, color=unset, size=unset, **artist_kws):
-    """Interface to matplotlib for adding x ticks and labels to a plot."""
+    """Interface to matplotlib for adding x ticks and labels to a plot.
+
+    On polar plots `ticks` are angles in radians.
+    """
+    if _is_polar(target):
+        # angles outside [0, 2π) would change the angular limits
+        ticks = np.mod(ticks, 2 * np.pi)
     kwargs = {"rotation": rotation, "color": color, "fontsize": size}
     return target.set_xticks(ticks, labels, **_filter_kwargs(kwargs, Text, artist_kws))
 
@@ -666,8 +709,14 @@ def xlim(lims, target, **artist_kws):
 
 
 def ylim(lims, target, **artist_kws):
-    """Interface to matplotlib for setting limits for the y axis."""
+    """Interface to matplotlib for setting limits for the y axis.
+
+    On polar plots `lims` are the radial limits, and the circle inside a positive lower
+    limit is left empty.
+    """
     target.set_ylim(lims, **artist_kws)
+    if _is_polar(target):
+        target.set_rorigin(0)
 
 
 @expand_aesthetic_aliases
@@ -689,7 +738,20 @@ def remove_ticks(target, *, axis="y"):
 
 
 def remove_axis(target, axis="y"):
-    """Interface to matplotlib for removing axis from a plot."""
+    """Interface to matplotlib for removing axis from a plot.
+
+    On polar plots it removes the circles of the radius (``axis="y"``) or the tick labels of
+    the angle (``axis="x"``), and keeps the spokes.
+    """
+    if _is_polar(target):
+        if axis in ("y", "both"):
+            target.set_yticklabels([])
+            target.yaxis.grid(False)
+        if axis in ("x", "both"):
+            target.set_xticklabels([])
+        if axis not in ("x", "y", "both"):
+            raise ValueError(f"axis must be one of 'x', 'y' or 'both', got '{axis}'")
+        return
     target.spines["top"].set_visible(False)
     target.spines["right"].set_visible(False)
     target.tick_params(

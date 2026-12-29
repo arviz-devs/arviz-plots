@@ -20,7 +20,7 @@ from webcolors import hex_to_rgb, name_to_hex, name_to_rgb
 
 from arviz_plots.backend.alias_utils import create_aesthetic_handlers
 from arviz_plots.backend.none import get_default_aes as get_agnostic_default_aes
-from arviz_plots.backend.utils import color_limits
+from arviz_plots.backend.utils import color_limits, interpolate_segments, step_vertices
 
 
 class UnsetDefault:
@@ -351,7 +351,7 @@ def create_plotting_grid(
     squeeze=True,
     sharex=False,
     sharey=False,
-    polar=False,  # pylint: disable=unused-argument
+    polar=False,
     width_ratios=None,
     height_ratios=None,
     plot_hspace=None,
@@ -373,7 +373,9 @@ def create_plotting_grid(
         Units in which `figsize` is given.
     squeeze : bool, default True
     sharex, sharey : bool, default False
-    polar : bool
+    polar : bool or array-like of bool, default False
+        Whether to create polar subplots, for all plots or per plot with shape ``(rows, cols)``.
+        On these plots ``x`` is the angle in radians and ``y`` the radius.
     width_ratios : list, optional
     height_ratios : list, optional
     plot_hspace : float, optional
@@ -406,6 +408,12 @@ def create_plotting_grid(
     share_lookup = {True: "all", "col": "columns", "row": "rows"}
     sharex = share_lookup.get(sharex, sharex)
     sharey = share_lookup.get(sharey, sharey)
+    polar = np.broadcast_to(polar, (rows, cols))
+    if polar.any():
+        kwargs.setdefault(
+            "specs",
+            [[{"type": "polar" if is_polar else "xy"} for is_polar in row] for row in polar],
+        )
 
     figure = make_subplots(
         rows=int(rows),
@@ -430,6 +438,21 @@ def create_plotting_grid(
 
 
 # helper functions
+def _is_polar(target):
+    """Whether `target` is a polar subplot."""
+    return isinstance(target.figure.get_subplot(target.row, target.col), go.layout.Polar)
+
+
+def _scatter_trace(x, y, target, **kwargs):
+    """Create a scatter trace, a polar one with `x` as angle in radians on polar subplots."""
+    if _is_polar(target):
+        kwargs.pop("cliponaxis", None)
+        return go.Scatterpolar(
+            theta=np.atleast_1d(x), r=np.atleast_1d(y), thetaunit="radians", **kwargs
+        )
+    return go.Scatter(x=np.atleast_1d(x), y=np.atleast_1d(y), **kwargs)
+
+
 def _filter_kwargs(kwargs, artist_kws):
     """Filter a dictionary to remove all keys whose values are ``unset``."""
     kwargs = {key: value for key, value in kwargs.items() if value is not unset}
@@ -465,14 +488,25 @@ def hist(
     line_artist_kws = marker_artist_kws.pop("line", {}).copy()
     marker_kwargs = _filter_kwargs({"color": facecolor}, marker_artist_kws)
     marker_kwargs["line"] = _filter_kwargs(line_kwargs, line_artist_kws)
-    hist_object = go.Bar(
-        x=(l_e + r_e) / 2,
-        y=y,
-        base=bottom,
-        width=widths,
-        marker=marker_kwargs,
-        **_filter_kwargs({"opacity": alpha}, artist_kws),
-    )
+    if _is_polar(target):
+        hist_object = go.Barpolar(
+            theta=(l_e + r_e) / 2,
+            r=y,
+            base=bottom,
+            width=widths,
+            thetaunit="radians",
+            marker=marker_kwargs,
+            **_filter_kwargs({"opacity": alpha}, artist_kws),
+        )
+    else:
+        hist_object = go.Bar(
+            x=(l_e + r_e) / 2,
+            y=y,
+            base=bottom,
+            width=widths,
+            marker=marker_kwargs,
+            **_filter_kwargs({"opacity": alpha}, artist_kws),
+        )
 
     target.add_trace(hist_object)
     return hist_object
@@ -566,9 +600,12 @@ def line(x, y, target, *, color=unset, alpha=unset, width=unset, linestyle=unset
     line_kwargs = {"color": color, "width": width, "dash": linestyle}
     line_artist_kws = artist_kws.pop("line", {}).copy()
     kwargs = {"opacity": alpha}
-    line_object = go.Scatter(
-        x=np.atleast_1d(x),
-        y=np.atleast_1d(y),
+    if _is_polar(target):
+        x, y = interpolate_segments(x, y)
+    line_object = _scatter_trace(
+        x,
+        y,
+        target,
         mode="lines",
         line=_filter_kwargs(line_kwargs, line_artist_kws),
         **_filter_kwargs(kwargs, artist_kws),
@@ -677,9 +714,10 @@ def scatter(
     }
     if marker == "|":
         scatter_kwargs["symbol"] = "line-ns-open"
-    scatter_object = go.Scatter(
-        x=np.atleast_1d(x),
-        y=np.atleast_1d(y),
+    scatter_object = _scatter_trace(
+        x,
+        y,
+        target,
         mode="markers",
         marker=_filter_kwargs(scatter_kwargs, marker_artist_kws),
         **artist_kws,
@@ -701,7 +739,15 @@ def step(
     step_mode=unset,
     **artist_kws,
 ):
-    """Interface to plotly for a step line."""
+    """Interface to plotly for a step line.
+
+    On polar plots the line always steps after each point, as for histograms.
+    """
+    if _is_polar(target):
+        x, y = step_vertices(x, y)
+        return line(
+            x, y, target, color=color, alpha=alpha, width=width, linestyle=linestyle, **artist_kws
+        )
     artist_kws.setdefault("showlegend", False)
     line_kwargs = {"color": color, "width": width, "dash": linestyle}
     if step_mode is not unset:
@@ -747,9 +793,10 @@ def text(
     textfont_artist_kws = artist_kws.pop("textfont", {}).copy()
     text_kwargs = {"color": color, "size": size}
     kwargs = {"opacity": alpha}
-    text_object = go.Scatter(
-        x=np.atleast_1d(x),
-        y=np.atleast_1d(y),
+    text_object = _scatter_trace(
+        x,
+        y,
+        target,
         text=np.vectorize(str_to_plotly_html)(np.atleast_1d(string)),
         mode="text",
         textfont=_filter_kwargs(text_kwargs, textfont_artist_kws),
@@ -766,6 +813,22 @@ def fill_between_y(x, y_bottom, y_top, target, *, color=unset, alpha=unset, **ar
     """Interface to plotly for plotting a filled area between two curves."""
     artist_kws.setdefault("showlegend", False)
     kwargs = {"fillcolor": combine_color_alpha(color, alpha)}
+    if _is_polar(target):
+        x = np.atleast_1d(x)
+        theta_top, r_top = interpolate_segments(x, np.broadcast_to(y_top, x.shape))
+        theta_bottom, r_bottom = interpolate_segments(
+            x[::-1], np.broadcast_to(y_bottom, x.shape)[::-1]
+        )
+        fill_object = _scatter_trace(
+            np.r_[theta_top, theta_bottom],
+            np.r_[r_top, r_bottom],
+            target,
+            fill="toself",
+            mode="none",
+            **_filter_kwargs(kwargs, artist_kws),
+        )
+        target.add_trace(fill_object)
+        return fill_object
     first_line = go.Scatter(
         x=np.atleast_1d(x),
         y=np.atleast_1d(y_bottom),
@@ -887,11 +950,20 @@ def title(string, target, *, size=unset, color=unset, **artist_kws):
     """Interface to plotly for adding a title to a plot."""
     kwargs = {"size": size, "color": color}
     font_kws = artist_kws.pop("font", {}).copy()
+    if _is_polar(target):
+        # annotations can't refer to polar subplots, place it above the subplot domain
+        domain = target.figure.get_subplot(target.row, target.col).domain
+        position = {
+            "xref": "paper",
+            "yref": "paper",
+            "x": sum(domain.x) / 2,
+            "y": domain.y[1],
+            "yshift": 20,
+        }
+    else:
+        position = {"xref": "x domain", "yref": "y domain", "x": 0.5, "y": 1.01}
     title_object = go.layout.Annotation(
-        xref="x domain",
-        yref="y domain",
-        x=0.5,
-        y=1.01,
+        **position,
         showarrow=False,
         xanchor="center",
         yanchor="bottom",
@@ -899,7 +971,10 @@ def title(string, target, *, size=unset, color=unset, **artist_kws):
         font=_filter_kwargs(kwargs, font_kws),
         **artist_kws,
     )
-    target.add_annotation(title_object)
+    if _is_polar(target):
+        target.figure.add_annotation(title_object)
+    else:
+        target.add_annotation(title_object)
     return title_object
 
 
@@ -923,12 +998,16 @@ def xlabel(string, target, *, size=unset, color=unset, **artist_kws):
 
 @expand_aesthetic_aliases
 def xticks(ticks, labels, target, *, rotation=unset, color=unset, size=unset, **artist_kws):
-    """Interface to plotly for setting ticks and labels of the x axis."""
+    """Interface to plotly for setting ticks and labels of the x axis.
+
+    On polar plots `ticks` are angles in radians.
+    """
     if labels is None:
         labels = [str(label) for label in labels]
+    polar = _is_polar(target)
     kwargs = {
         "tickmode": "array",
-        "tickvals": ticks,
+        "tickvals": np.mod(np.degrees(ticks), 360) if polar else ticks,
         "ticktext": labels,
     }
     if rotation is not unset:
@@ -936,6 +1015,12 @@ def xticks(ticks, labels, target, *, rotation=unset, color=unset, size=unset, **
     font_kwargs = _filter_kwargs({"color": color, "size": size}, {})
     if font_kwargs:
         kwargs["tickfont"] = font_kwargs
+    if polar:
+        kwargs.pop("tickangle", None)
+        target.figure.get_subplot(target.row, target.col).update(
+            angularaxis=_filter_kwargs(kwargs, artist_kws)
+        )
+        return
     target.update_xaxes(_filter_kwargs(kwargs, artist_kws))
     target.update_xaxes(automargin="bottom")
 
@@ -975,8 +1060,32 @@ def set_ticklabel_visibility(target, *, axis="both", visible=True):
 
 
 def ylim(lims, target, **artist_kws):
-    """Interface to plotly for setting limits for the y axis."""
-    target.update_yaxes(range=lims, **artist_kws)  # pylint: disable=redefined-builtin
+    """Interface to plotly for setting limits for the y axis.
+
+    On polar plots `lims` are the radial limits, and the circle inside a positive lower
+    limit is left empty: the radial lines start at the lower limit.
+    """
+    if _is_polar(target):
+        inner, radius = lims
+        # the radius starts at 0 so the centre can still hold text
+        target.figure.get_subplot(target.row, target.col).update(
+            radialaxis={"range": (0, radius), **artist_kws}, angularaxis={"showgrid": False}
+        )
+        angles = np.repeat(np.arange(0, 2 * np.pi, np.pi / 4), 3)
+        spokes = np.tile([inner, radius, np.nan], 8)
+        target.add_trace(
+            go.Scatterpolar(
+                theta=angles,
+                r=spokes,
+                thetaunit="radians",
+                mode="lines",
+                line={"color": "white", "width": 1},
+                hoverinfo="skip",
+                showlegend=False,
+            )
+        )
+    else:
+        target.update_yaxes(range=lims, **artist_kws)  # pylint: disable=redefined-builtin
 
 
 def xscale(target, scale):
@@ -1020,6 +1129,14 @@ def remove_axis(target, axis="y"):
     """Interface to plotly for removing axis from a plot."""
     if axis not in ("y", "x", "both"):
         raise ValueError(f"axis must be one of 'x', 'y' or 'both', got '{axis}'")
+    if _is_polar(target):
+        # remove the circles of the radius or the tick labels of the angle, keep the spokes
+        polar = target.figure.get_subplot(target.row, target.col)
+        if axis in ("y", "both"):
+            polar.update(radialaxis={"showticklabels": False, "ticks": "", "showgrid": False})
+        if axis in ("x", "both"):
+            polar.update(angularaxis={"showticklabels": False, "ticks": ""})
+        return
     if axis in ("y", "both"):
         target.update_yaxes(visible=False)
     if axis in ("x", "both"):

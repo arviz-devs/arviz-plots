@@ -197,6 +197,24 @@ def filter_aes_full(pc, aes_by_visuals, visual, sample_dims):
     return reduce_dims, all_loop_dims, artist_aes, ignore_aes
 
 
+def polar_layout(ds, cols, col_wrap, polar_var_names):
+    """Flag the plots of a wrapped grid that show variables in `polar_var_names`.
+
+    Follows the layout of :meth:`~arviz_plots.PlotCollection.wrap` when ``cols`` contains
+    ``__variable__``, and returns an array of shape ``(rows, cols)`` for the ``polar``
+    argument of :func:`~arviz_plots.backend.create_plotting_grid`.
+    """
+    n_plots, plots_per_var = process_facet_dims(ds, cols)
+    if col_wrap is None:
+        col_wrap = int(np.ceil(np.sqrt(n_plots)))
+    n_rows, n_cols = (1, n_plots) if n_plots <= col_wrap else (-(-n_plots // col_wrap), col_wrap)
+    flags = np.zeros(n_rows * n_cols, dtype=bool)
+    flags[:n_plots] = np.concatenate(
+        [np.full(plots_per_var[var_name], var_name in polar_var_names) for var_name in ds.data_vars]
+    )
+    return flags.reshape(n_rows, n_cols)
+
+
 def set_wrap_layout(pc_kwargs, plot_bknd, ds):
     """Set the figure size and handle column wrapping.
 
@@ -964,3 +982,16 @@ def _format_hover_text(template, index, label, value):
     if hasattr(value, "item"):
         value = value.item()
     return template.format(index=index, label=label, value=value)
+
+
+def angle_ticks():
+    """Get angles every 45 degrees in [-π, π] and their labels.
+
+    The labels are in the unit set by ``rcParams["plot.angle_unit"]``.
+    """
+    angles = np.arange(-3, 5) * np.pi / 4
+    if rcParams["plot.angle_unit"] == "degrees":
+        labels = [f"{angle}°" for angle in range(-135, 181, 45)]
+    else:
+        labels = ["-3π/4", "-π/2", "-π/4", "0", "π/4", "π/2", "3π/4", "π"]
+    return angles, labels

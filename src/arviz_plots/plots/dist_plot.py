@@ -5,6 +5,7 @@ from importlib import import_module
 from typing import Any, Literal
 
 import arviz_stats
+import numpy as np
 import xarray as xr
 from arviz_base import rcParams, references_to_dataset
 from arviz_base.validate import (
@@ -20,10 +21,12 @@ from arviz_stats.validate import validate_circ_var_names
 from arviz_plots.plot_collection import PlotCollection
 from arviz_plots.plots.utils import (
     _compute_func,
+    angle_ticks,
     compute_dist,
     filter_aes,
     filter_aes_full,
     get_visual_kwargs,
+    polar_layout,
     process_group_variables_coords,
     set_wrap_layout,
 )
@@ -40,6 +43,8 @@ from arviz_plots.visuals import (
     remove_axis,
     scatter_x,
     scatter_xy,
+    set_xticks,
+    set_ylim,
     step_hist,
     vspan,
 )
@@ -136,10 +141,9 @@ def plot_dist(
         Indicates the probability that should be contained within the plotted credible interval.
         Defaults to ``rcParams["stats.ci_prob"]``
     circ_var_names : str or sequence of str, optional
-        Circular variables, in radians. For these variables the KDE wraps around the circle,
-        the mean is the circular mean, and the median, mode and credible interval are computed
-        on deviations from the circular mean, as in :func:`arviz_stats.summary`. Only
-        ``kind="kde"`` is supported for circular variables.
+        Names of circular variables, in radians, drawn on polar plots.`kind` "ecdf"
+        is not supported, and no ROPE is shown.
+        Point estimates and credible intervals are circular, as in :func:`arviz_stats.summary`.
     plot_collection : PlotCollection, optional
     backend : {"matplotlib", "bokeh"}, optional
     labeller : labeller, optional
@@ -280,8 +284,10 @@ def plot_dist(
     ]
     centered = distribution
     if circ_var_names:
-        if kind not in ("auto", "kde"):
-            raise ValueError(f"Circular variables only support kind='kde', got kind='{kind}'.")
+        if kind not in ("auto", "kde", "hist", "dot"):
+            raise ValueError(
+                f"Circular variables only support kind='kde', 'hist' or 'dot', got kind='{kind}'."
+            )
         center = circular_mean(distribution[circ_var_names], dims=sample_dims)
         centered = distribution.assign(circular_diff(distribution[circ_var_names], center))
     if backend is None:
@@ -301,6 +307,7 @@ def plot_dist(
         ci_in_rope_kwargs.setdefault("ci_kind", ci_kind)
         rope_pct = ci_in_rope(distribution, rope=rope, **ci_in_rope_kwargs)
 
+    polar_var_names = []
     if plot_collection is None:
         pc_kwargs["figure_kwargs"] = pc_kwargs.get("figure_kwargs", {}).copy()
 
@@ -316,7 +323,26 @@ def plot_dist(
             pc_kwargs["aes"].setdefault("color", ["model"])
             pc_kwargs["aes"].setdefault("y", ["model"])
 
+        default_figsize = "figsize" not in pc_kwargs["figure_kwargs"]
         pc_kwargs = set_wrap_layout(pc_kwargs, plot_bknd, distribution)
+        if (
+            circ_var_names
+            and "__variable__" in pc_kwargs["cols"]
+            and "axes" not in pc_kwargs
+            and "polar" not in pc_kwargs["figure_kwargs"]
+        ):
+            polar_var_names = circ_var_names
+            polar = polar_layout(
+                distribution, pc_kwargs["cols"], pc_kwargs["col_wrap"], polar_var_names
+            )
+            pc_kwargs["figure_kwargs"]["polar"] = polar
+            if default_figsize:
+                # polar plots need square panels
+                width, height = pc_kwargs["figure_kwargs"]["figsize"]
+                pc_kwargs["figure_kwargs"]["figsize"] = (
+                    width,
+                    max(height, width * polar.shape[0] / polar.shape[1]),
+                )
 
         plot_collection = PlotCollection.wrap(
             distribution,
@@ -343,19 +369,110 @@ def plot_dist(
         distribution[linear_var_names], density_reduce, density_active, kind=kind, stats=stats
     )
     if circ_var_names:
-        circ_density = compute_dist(
-            distribution[circ_var_names],
-            density_reduce,
-            density_active,
-            kind="kde",
-            stats={"dist": {"circular": True}},
-        )
-        density = xr.merge((density, circ_density), compat="override", join="outer")
+        wrapped = circular_diff(distribution[circ_var_names], 0)
+        if kind == "hist":
+            bins = stats.get("dist", {}).get("bins", "auto")
+            circ_density = []
+            for var_name in circ_var_names:
+                edges = np.histogram_bin_edges(centered[var_name], bins=bins, range=(-np.pi, np.pi))
+                polar = var_name in polar_var_names
+                hist_i = compute_dist(
+                    (centered if polar else wrapped)[[var_name]],
+                    density_reduce,
+                    density_active,
+                    kind="hist",
+                    stats={"dist": {"bins": edges}},
+                )
+                if polar:
+                    is_edge = hist_i["plot_axis"].isin(["left_edges", "right_edges"])
+                    hist_i = xr.where(is_edge, hist_i + center[[var_name]], hist_i, keep_attrs=True)
+                circ_density.append(hist_i)
+        elif kind == "dot":
+            # quantiles of the deviations from the circular mean, then back to angles
+            dots = compute_dist(
+                centered[circ_var_names], density_reduce, density_active, kind="dot", stats=stats
+            )
+            circ_density = [_circular_dots(dots, center)]
+        else:
+            circ_density = [
+                compute_dist(
+                    wrapped,
+                    density_reduce,
+                    density_active,
+                    kind="kde",
+                    stats={"dist": {"circular": True}},
+                )
+            ]
+        density = xr.merge((density, *circ_density), compat="override", join="outer")
     kind_var_map = {
         kind_i: [k for k, da in density.items() if kind_i == da.attrs["kind"]]
         for kind_i in ("dot", "ecdf", "hist", "kde")
     }
     kind_var_map = {k: v for k, v in kind_var_map.items() if v}
+
+    # the filled face of dots only follows the top dot of each stack
+    if face_kwargs is not False and "dot" in kind_var_map:
+        kwargs = stats.get("dist", {}).copy()
+        kwargs["top_only"] = True
+        top_only_qds = centered[kind_var_map["dot"]].azstats.qds(dim=density_reduce, **kwargs)
+        if circ_var_names:
+            top_only_qds = top_only_qds.assign(
+                _circular_dots(top_only_qds[circ_var_names], center, wrap=False)
+            )
+        density = xr.merge((top_only_qds, density), compat="override")
+
+    # on polar plots the density starts on a circle, with the interval and point estimate
+    # on a ring outside the density
+    if polar_var_names:
+        polar_dens = density[polar_var_names].sel(
+            plot_axis=[axis for axis in ("y", "histogram") if axis in density["plot_axis"]]
+        )
+        polar_max = polar_dens.max(
+            [dim for dim in polar_dens.dims if dim not in plot_collection.facet_dims]
+        ).drop_vars("plot_axis", errors="ignore")
+        polar_base = 0.5 * polar_max
+        is_height = density["plot_axis"].isin(["y", "histogram"])
+        hist_density = density
+        density = density.assign(
+            {var: density[var] + polar_base[var] * is_height for var in polar_var_names}
+        )
+        polar_ring = polar_base + 1.1 * polar_max
+        if "y" in plot_collection.aes_set and "model" in distribution:
+            polar_ring = (
+                polar_ring + 0.15 * polar_max * plot_collection.get_aes_as_dataset("y")["mapping"]
+            )
+        plot_collection.map(
+            set_ylim,
+            "polar_frame",
+            data=polar_max,
+            limits=xr.concat((polar_base, polar_base + 1.35 * polar_max), dim="limit"),
+            ignore_aes="all",
+            store_artist=False,
+        )
+        angles, angle_labels = angle_ticks()
+        plot_collection.map(
+            set_xticks,
+            "polar_frame",
+            data=polar_max,
+            values=angles,
+            labels=angle_labels,
+            ignore_aes="all",
+            store_artist=False,
+        )
+        # zero density
+        angle = xr.DataArray([-np.pi, np.pi], dims="circle")
+        plot_collection.map(
+            line_xy,
+            "polar_frame",
+            data=xr.concat(
+                (angle + 0 * polar_base, polar_base + 0 * angle), dim="plot_axis"
+            ).assign_coords(plot_axis=["x", "y"]),
+            ignore_aes="all",
+            store_artist=False,
+            color="B2",
+            width=0.5,
+        )
+    linear_plot_vars = [var for var in distribution.data_vars if var not in polar_var_names]
 
     # filled face (should go under the dist visual if both present)
     if face_kwargs is not False:
@@ -365,14 +482,6 @@ def plot_dist(
             face_kwargs.setdefault("color", "C0")
         if "alpha" not in face_aes:
             face_kwargs.setdefault("alpha", 0.4)
-
-        if "dot" in kind_var_map:
-            kwargs = stats.get("dist", {}).copy()
-            kwargs["top_only"] = True
-            top_only_qds = distribution[kind_var_map["dot"]].azstats.qds(
-                dim=density_reduce, **kwargs
-            )
-            density = xr.merge((top_only_qds, density), compat="override")
 
         if any(kind_i in kind_var_map for kind_i in ("kde", "ecdf", "dot")):
             fill_between_vars = [
@@ -387,6 +496,15 @@ def plot_dist(
                 .pad(kwarg=(0, 1), constant_values=0)
                 .assign_coords(kwarg=["x", "y_top", "y_bottom"])
             )
+            face_density = face_density.assign(
+                {
+                    var: xr.where(
+                        face_density.kwarg == "y_bottom", polar_base[var], face_density[var]
+                    )
+                    for var in fill_between_vars
+                    if var in polar_var_names
+                }
+            )
             plot_collection.map(
                 fill_between_y,
                 "face",
@@ -396,13 +514,26 @@ def plot_dist(
             )
 
         if "hist" in kind_var_map:
-            plot_collection.map(
-                hist,
-                "face",
-                data=density[kind_var_map["hist"]],
-                ignore_aes=face_ignore,
-                **face_kwargs,
-            )
+            linear_hist = [var for var in kind_var_map["hist"] if var not in polar_var_names]
+            polar_hist = [var for var in kind_var_map["hist"] if var in polar_var_names]
+            if linear_hist:
+                plot_collection.map(
+                    hist,
+                    "face",
+                    data=density[linear_hist],
+                    ignore_aes=face_ignore,
+                    **face_kwargs,
+                )
+            if polar_hist:
+                # bars from the base circle
+                plot_collection.map(
+                    hist,
+                    "face",
+                    data=hist_density[polar_hist],
+                    y=polar_base[polar_hist],
+                    ignore_aes=face_ignore,
+                    **face_kwargs,
+                )
 
     # density
     if density_kwargs is not False:
@@ -463,10 +594,19 @@ def plot_dist(
         plot_collection.map(
             scatter_x,
             "rug",
-            data=distribution,
+            data=distribution[linear_plot_vars],
             ignore_aes=rug_ignore,
             **rug_kwargs,
         )
+        if polar_var_names:
+            plot_collection.map(
+                scatter_x,
+                "rug",
+                data=distribution[polar_var_names],
+                ignore_aes=rug_ignore,
+                y=polar_base + 1.05 * polar_max,
+                **rug_kwargs,
+            )
 
     plot_y_max = None
     if density_kwargs is not False or face_kwargs is not False:
@@ -515,10 +655,19 @@ def plot_dist(
         plot_collection.map(
             line_x_circular if circ_var_names else line_x,
             "credible_interval",
-            data=ci,
+            data=ci[[var for var in ci.data_vars if var not in polar_var_names]],
             ignore_aes=ci_ignore,
             **ci_kwargs,
         )
+        if polar_var_names:
+            plot_collection.map(
+                line_x_circular,
+                "credible_interval",
+                data=ci[polar_var_names],
+                ignore_aes=ci_ignore,
+                y=polar_ring,
+                **ci_kwargs,
+            )
 
     # point estimate
     pe_kwargs = get_visual_kwargs(visuals, "point_estimate")
@@ -558,10 +707,19 @@ def plot_dist(
         plot_collection.map(
             scatter_x,
             "point_estimate",
-            data=point,
+            data=point[[var for var in point.data_vars if var not in polar_var_names]],
             ignore_aes=pe_ignore,
             **pe_kwargs,
         )
+        if polar_var_names:
+            plot_collection.map(
+                scatter_x,
+                "point_estimate",
+                data=point[polar_var_names],
+                ignore_aes=pe_ignore,
+                y=polar_ring,
+                **pe_kwargs,
+            )
 
     # point estimate text
     if pet_kwargs is not False:
@@ -569,6 +727,11 @@ def plot_dist(
             point_y = xr.full_like(point, 0.05)
         else:
             point_y = 0.1 * plot_y_max
+        if polar_var_names:
+            # at the centre of polar plots, away from the angle labels
+            point_y = point_y.assign(0 * polar_max)
+            if rcParams["plot.angle_unit"] == "degrees":
+                point = point.assign(np.degrees(point[polar_var_names]))
 
         point = xr.concat((point, point_y), dim="plot_axis").assign_coords(plot_axis=["x", "y"])
         _, pet_aes, pet_ignore = filter_aes(
@@ -588,6 +751,9 @@ def plot_dist(
         )
 
     # rope
+    if rope and polar_var_names:
+        rope_dataset = rope_dataset.drop_vars(polar_var_names, errors="ignore")
+        rope_pct = rope_pct.drop_vars(polar_var_names, errors="ignore")
     if rope:
         # rope band
         rope_kwargs = get_visual_kwargs(visuals, "rope", True)
@@ -656,3 +822,12 @@ def plot_dist(
         )
 
     return plot_collection
+
+
+def _circular_dots(dots, center, wrap=True):
+    """Move quantile dots of deviations from the circular mean back to angles.
+
+    Without `wrap` the angles stay continuous, so a filled outline does not jump at ±π.
+    """
+    angles = circular_diff(dots + center, 0) if wrap else dots + center
+    return xr.where(dots.plot_axis == "x", angles, dots, keep_attrs=True)
