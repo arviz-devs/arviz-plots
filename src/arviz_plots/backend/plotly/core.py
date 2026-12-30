@@ -1069,7 +1069,8 @@ def ylim(lims, target, **artist_kws):
         inner, radius = lims
         # the radius starts at 0 so the centre can still hold text
         target.figure.get_subplot(target.row, target.col).update(
-            radialaxis={"range": (0, radius), **artist_kws}, angularaxis={"showgrid": False}
+            radialaxis={"range": (0, radius), "showline": False, **artist_kws},
+            angularaxis={"showgrid": False},
         )
         angles = np.repeat(np.arange(0, 2 * np.pi, np.pi / 4), 3)
         spokes = np.tile([inner, radius, np.nan], 8)
@@ -1079,7 +1080,8 @@ def ylim(lims, target, **artist_kws):
                 r=spokes,
                 thetaunit="radians",
                 mode="lines",
-                line={"color": "white", "width": 1},
+                # as in bokeh, visible on light and dark backgrounds
+                line={"color": "#cccccc", "width": 1},
                 hoverinfo="skip",
                 showlegend=False,
             )
