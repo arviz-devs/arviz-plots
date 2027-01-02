@@ -86,12 +86,14 @@ def test_plot_rank_circular(plot):
     rng = np.random.default_rng(0)
     theta = rng.vonmises(3.0, 2.0, (4, 500))
     theta[1] += 2 * np.pi
-    dt = from_dict({"posterior": {"theta": theta}})
+    diverging = rng.random((4, 500)) < 0.02
+    dt = from_dict({"posterior": {"theta": theta}, "sample_stats": {"diverging": diverging}})
     pc = plot(dt, backend="none", circ_var_names="theta")
     assert pc.viz["suspicious_points"]["theta"].item()["x"].size == 0
     if plot is plot_rank_dist:
-        for chain in pc.viz["dist"]["theta"]:
-            assert np.max(chain.item()["x"]) <= np.pi
+        for visual in ("dist", "divergence_dist"):
+            for chain in pc.viz[visual]["theta"]:
+                assert np.max(chain.item()["x"]) <= np.pi
 
 
 @pytest.mark.parametrize(

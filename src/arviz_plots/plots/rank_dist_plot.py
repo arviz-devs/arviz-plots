@@ -14,6 +14,8 @@ from arviz_base.validate import (
     validate_or_use_rcparam,
     validate_sample_dims,
 )
+from arviz_stats.base.circular_utils import circular_diff
+from arviz_stats.validate import validate_circ_var_names
 
 from arviz_plots.plot_collection import PlotCollection
 from arviz_plots.plots.dist_plot import plot_dist
@@ -224,6 +226,7 @@ def plot_rank_dist(
         dt, group=group, var_names=var_names, filter_vars=filter_vars, coords=coords
     )
     sample_dims = validate_sample_dims(sample_dims, data=distribution)
+    circ_var_names = validate_circ_var_names(circ_var_names, distribution)
     if not combined and "chain" not in distribution.dims:
         combined = True
 
@@ -411,10 +414,13 @@ def plot_rank_dist(
         if "size" not in div_aes:
             div_kwargs.setdefault("size", 30)
 
+        div_data = distribution
+        if circ_var_names:
+            div_data = distribution.assign(circular_diff(distribution[circ_var_names], 0))
         plot_collection.map(
             trace_rug,
             "divergence_dist",
-            data=distribution,
+            data=div_data,
             ignore_aes=div_ignore,
             xname=False,
             y=0,
