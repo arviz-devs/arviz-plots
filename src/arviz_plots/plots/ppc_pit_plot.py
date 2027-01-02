@@ -28,6 +28,7 @@ def plot_ppc_pit(
     group="posterior_predictive",
     coords=None,
     sample_dims=None,
+    circ_var_names=None,
     method="pot_c",
     envelope_prob=None,
     coverage=False,
@@ -100,6 +101,10 @@ def plot_ppc_pit(
     sample_dims : str or sequence of hashable, optional
         Dimensions to reduce unless mapped to an aesthetic.
         Defaults to ``rcParams["data.sample_dims"]``
+    circ_var_names : str or list of str, optional
+        Variables that are angles in radians. The PIT values are computed on deviations from the
+        circular mean of the predictive draws of each observation, so they do not depend on how
+        the angles are represented.
     method : {"pot_c", "prit_c", "piet_c"}, optional
         Method to use for the uniformity test. Defaults to "pot_c".
         Check the documentation of :func:`~arviz_plots.plot_ecdf_pit` for
@@ -191,7 +196,9 @@ def plot_ppc_pit(
     warn_if_binary(observed_dist, predictive_dist)
     warn_if_prior_predictive(group)
 
-    new_dt = get_ppc_pit(predictive_dist, observed_dist, sample_dims, method)
+    new_dt = get_ppc_pit(
+        predictive_dist, observed_dist, sample_dims, method, circ_var_names=circ_var_names
+    )
 
     visuals.setdefault("ylabel", {})
     visuals.setdefault("remove_axis", False)

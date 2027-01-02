@@ -81,6 +81,21 @@ def test_plot_rank_multc(datatree):
     assert "suspicious_points" in pc.viz.children
 
 
+@pytest.mark.parametrize("plot", [plot_rank, plot_rank_dist])
+def test_plot_rank_circular(plot):
+    rng = np.random.default_rng(0)
+    theta = rng.vonmises(3.0, 2.0, (4, 500))
+    theta[1] += 2 * np.pi
+    diverging = rng.random((4, 500)) < 0.02
+    dt = from_dict({"posterior": {"theta": theta}, "sample_stats": {"diverging": diverging}})
+    pc = plot(dt, backend="none", circ_var_names="theta")
+    assert pc.viz["suspicious_points"]["theta"].item()["x"].size == 0
+    if plot is plot_rank_dist:
+        for visual in ("dist", "divergence_dist"):
+            for chain in pc.viz[visual]["theta"]:
+                assert np.max(chain.item()["x"]) <= np.pi
+
+
 @pytest.mark.parametrize(
     ("visual", "stat_kwargs", "message"),
     [
@@ -166,6 +181,18 @@ def test_plot_ppc_stacked_sample_dim(request, plot, visual, data):
     pc = plot(stacked, sample_dims=["sample"], backend="none")
     var_name = list(datatree.observed_data.data_vars)[0]
     assert var_name in pc.viz[visual]
+
+
+@pytest.mark.parametrize("plot", [plot_ppc_pit, plot_loo_pit])
+def test_plot_pit_circular_invariant_to_rotation(datatree, plot):
+    def ecdf_y(shift):
+        dt = datatree.copy()
+        for group in ("posterior_predictive", "observed_data"):
+            dt[group] = (datatree[group].to_dataset() + shift + np.pi) % (2 * np.pi) - np.pi
+        pc = plot(dt, backend="none", circ_var_names="y")
+        return pc.viz["ecdf_lines"]["y"].item()["y"]
+
+    np.testing.assert_allclose(ecdf_y(0.0), ecdf_y(np.pi))
 
 
 @pytest.mark.parametrize("backend", ["matplotlib", "bokeh", "plotly", "none"])

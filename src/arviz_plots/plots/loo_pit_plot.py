@@ -21,6 +21,7 @@ def plot_loo_pit(
     group="posterior_predictive",
     coords=None,  # pylint: disable=unused-argument
     sample_dims=None,
+    circ_var_names=None,
     method="pot_c",
     envelope_prob=None,
     coverage=False,
@@ -89,6 +90,10 @@ def plot_loo_pit(
         Dimensions to reduce unless mapped to an aesthetic.
         Defaults to ``rcParams["data.sample_dims"]``
         CURRENTLY NOT SUPPORTED
+    circ_var_names : str or list of str, optional
+        Variables that are angles in radians. The LOO-PIT values are computed on deviations from
+        the LOO predictive circular mean of each observation, so they do not depend on how
+        the angles are represented.
     method : {"pot_c", "prit_c", "piet_c"}, optional
         Method to use for the uniformity test. Defaults to "pot_c".
         Check the documentation of :func:`~arviz_plots.plot_ecdf_pit` for
@@ -182,7 +187,7 @@ def plot_loo_pit(
         )
 
     pareto_pit = method in ["pot_c", "piet_c"]
-    lpv = loo_pit(dt, pareto_pit=pareto_pit, var_names=var_names)
+    lpv = loo_pit(dt, pareto_pit=pareto_pit, var_names=var_names, circ_var_names=circ_var_names)
     new_dt = convert_to_datatree(lpv, group="loo_pit")
 
     visuals.setdefault("ylabel", {})
