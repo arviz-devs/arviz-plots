@@ -247,7 +247,9 @@ def create_plotting_grid(
     sharex, sharey : bool, default False
         Flags that indicate the axis limits between the different plots should
         be shared.
-    polar : bool, default False
+    polar : bool or array-like of bool, default False
+        Whether to use polar coordinates, for all plots or per plot with shape
+        ``(rows, cols)``. On polar plots ``x`` is the angle in radians and ``y`` the radius.
     width_ratios : array_like of shape (cols,), optional
     plot_hspace : float, optional
     subplot_kws, **kwargs : mapping, optional
@@ -724,7 +726,10 @@ def xlabel(string, target, *, size=unset, color=unset, **artist_kws):
 
 
 def xticks(ticks, labels, target, *, rotation=unset, color=unset, size=unset, **artist_kws):
-    """Interface to setting ticks and tick labels of the x axis."""
+    """Interface to setting ticks and tick labels of the x axis.
+
+    On polar plots `ticks` are angles in radians.
+    """
     kwargs = {"rotation": rotation, "color": color, "size": size}
     if not ALLOW_KWARGS and artist_kws:
         raise ValueError(f"artist_kws not empty: {artist_kws}")
@@ -774,7 +779,11 @@ def xlim(lims, target, **artist_kws):
 
 
 def ylim(lims, target, **artist_kws):
-    """Interface to setting limits for the y axis."""
+    """Interface to setting limits for the y axis.
+
+    On polar plots `lims` are the radial limits, and the circle inside a positive lower
+    limit is left empty.
+    """
     if not ALLOW_KWARGS and artist_kws:
         raise ValueError(f"artist_kws not empty: {artist_kws}")
     artist_element = {"function": "ylim", "lims": lims, **artist_kws}

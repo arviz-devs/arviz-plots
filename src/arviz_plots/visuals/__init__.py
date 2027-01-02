@@ -22,7 +22,8 @@ def hist(da, target, **kwargs):
     The input argument `da` is split into l_e, r_e and y using the dimension ``plot_axis``.
     """
     plot_backend = backend_from_object(target)
-    bottom = kwargs.pop("y", 0)
+    bottom = np.asarray(kwargs.pop("y", 0))
+    bottom = bottom.item() if bottom.size == 1 else bottom
     y = da.sel(plot_axis="histogram").values
     return plot_backend.hist(
         y,
@@ -34,23 +35,33 @@ def hist(da, target, **kwargs):
     )
 
 
-def step_hist(da, target, **kwargs):
-    """Plot step histogram."""
+def step_hist(da, target, period=None, **kwargs):
+    """Plot step histogram.
+
+    The outline is drawn at the bin heights plus the bottom `y`. With `period`, the outline
+    is closed: it joins the last and first bins when they cover the whole period, otherwise
+    it drops to the bottom across the gap.
+    """
     l_e = da.sel(plot_axis="left_edges").values
     r_e = da.sel(plot_axis="right_edges").values
-    y = da.sel(plot_axis="histogram").values
+    bottom = np.asarray(kwargs.pop("y", 0))
+    height = da.sel(plot_axis="histogram").values + bottom
 
-    bottom = kwargs.pop("y", 0)
-    if np.any(bottom != 0):
-        height = y - bottom
+    if period is None:
+        x_coords = np.concatenate((l_e, [r_e[-1]]))
+        y_coords = np.concatenate((height, [height[-1]]))
     else:
-        height = y
-
-    x_coords = np.concatenate((l_e, [r_e[-1]]))
-    y_coords = np.concatenate((height, [height[-1]]))
+        # facets with fewer bins end in zero width ones
+        keep = r_e > l_e
+        l_e, r_e, height = l_e[keep], r_e[keep], height[keep]
+        if r_e[-1] >= l_e[0] + period - 1e-6:
+            x_coords = np.concatenate((l_e, [r_e[-1]]))
+            y_coords = np.concatenate((height, [height[0]]))
+        else:
+            x_coords = np.concatenate(([l_e[0]], l_e, [r_e[-1], l_e[0] + period]))
+            y_coords = np.concatenate(([bottom], height, [bottom, bottom]))
 
     plot_backend = backend_from_object(target)
-
     return plot_backend.step(x_coords, y_coords, target, step_mode="after", **kwargs)
 
 
@@ -317,7 +328,7 @@ def set_xlim(da, target, limits, **kwargs):
 def set_ylim(da, target, limits, **kwargs):
     """Set y-axis limits."""
     if isinstance(limits, xr.DataArray):
-        limits = limits.item()
+        limits = limits.item() if limits.size == 1 else limits.values
     plot_backend = backend_from_object(target)
     plot_backend.ylim(limits, target, **kwargs)
     return target

@@ -120,3 +120,16 @@ def test_hexbin_degenerate_color_limits(fig_ax, values):
     low, high = artist.get_clim()
     assert np.isfinite([low, high]).all()
     assert low < high
+
+
+def test_polar_per_plot():
+    from arviz_plots.backend.matplotlib import create_plotting_grid, hist, xticks
+
+    _, axes = create_plotting_grid(2, 1, 2, polar=[[True, False]])
+    assert [ax.name for ax in axes] == ["polar", "rectilinear"]
+    line_obj = line([0, np.pi / 2], [1, 1], axes[0])
+    assert np.allclose(line_obj.get_ydata(), 1) and line_obj.get_xdata().size > 2
+    bars = hist(np.array([1.0, 2.0]), np.array([0.0, 1.0]), np.array([1.0, 2.0]), axes[0])
+    assert len(bars) == 2
+    xticks([-np.pi / 2, np.pi / 2], ["-π/2", "π/2"], axes[0])
+    assert np.allclose(axes[0].get_xlim(), (0, 2 * np.pi))

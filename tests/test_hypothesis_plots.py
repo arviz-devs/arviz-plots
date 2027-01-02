@@ -332,7 +332,7 @@ def test_plot_convergence_dist(datatree, diagnostics, kind, ref_line, visuals):
     circ_var_names=st.sampled_from((None, "mu")),
 )
 def test_plot_dist(datatree, kind, ci_kind, point_estimate, rope_value, visuals, circ_var_names):
-    if kind != "kde":
+    if kind == "ecdf":
         circ_var_names = None
     pc = plot_dist(
         datatree,
@@ -349,14 +349,18 @@ def test_plot_dist(datatree, kind, ci_kind, point_estimate, rope_value, visuals,
         if value is False:
             assert visual not in pc.viz.children
         elif visual in ("rope", "rope_text"):
-            if rope_value is None:
-                assert visual not in pc.viz.children
-            else:
-                assert visual in pc.viz.children
+            # no ROPE on the polar plots of circular variables
+            expected_vars = []
+            if rope_value is not None:
                 if isinstance(rope_value, dict):
                     expected_vars = rope_value.keys()
                 else:
                     expected_vars = datatree["posterior"].data_vars
+                expected_vars = [var for var in expected_vars if var != circ_var_names]
+            if not expected_vars:
+                assert visual not in pc.viz.children
+            else:
+                assert visual in pc.viz.children
                 assert all(
                     var_name in pc.viz[visual].data_vars for var_name in expected_vars
                 )

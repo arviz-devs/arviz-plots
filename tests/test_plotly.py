@@ -210,3 +210,21 @@ def test_scatter_x_flattens_sample_dims(figure):
     for scatter in (visual, figure.data[0]):
         assert_array_equal(scatter.x, np.arange(6.0))
         assert_array_equal(scatter.y, np.zeros(6))
+
+
+def test_polar_per_plot():
+    from arviz_plots.backend.plotly import create_plotting_grid, hist, title, xticks
+
+    figure, plots = create_plotting_grid(2, 1, 2, polar=[[True, False]])
+    line_obj = line(np.array([0, np.pi / 2]), np.array([1.0, 1.0]), plots[0])
+    assert isinstance(line_obj, go.Scatterpolar)
+    assert line_obj.thetaunit == "radians" and len(line_obj.theta) > 2
+    assert isinstance(
+        hist(np.array([1.0, 2.0]), np.array([0.0, 1.0]), np.array([1.0, 2.0]), plots[0]),
+        go.Barpolar,
+    )
+    title("angle", plots[0])
+    assert figure.layout.annotations[-1].text == "angle"
+    xticks([-np.pi / 2, np.pi / 2], ["-π/2", "π/2"], plots[0])
+    assert list(figure.layout.polar.angularaxis.tickvals) == [270, 90]
+    assert isinstance(line([0, 1], [0, 1], plots[1]), go.Scatter)

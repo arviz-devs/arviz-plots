@@ -377,15 +377,84 @@ class TestPlots:  # pylint: disable=too-many-public-methods
             # same ETI as summary
             eti = summary(dt, circ_var_names="theta", kind="stats", round_to="none")
             np.testing.assert_allclose(ci[[0, 4]], eti.loc["theta", ["eti89_lb", "eti89_ub"]])
-            # the KDE wraps around, so both ends have the same density
+            # the polar outline closes across ±π
+            dist = pc.viz["dist"]["theta"].item()
+            assert dist["x"][-1] == pytest.approx(dist["x"][0] + 2 * np.pi)
+            dens = dist["y"]
+            assert dens[0] == dens[-1]
+            np.testing.assert_array_equal(pc.viz["figure"].item()["polar"], [[True, False]])
+            dens_max = dens.max() / 1.5
+            assert dens.min() >= 0.5 * dens_max
+            ring = 1.6 * dens_max
+            np.testing.assert_allclose(pc.viz["credible_interval"]["theta"].item()["y"], ring)
+            np.testing.assert_allclose(pc.viz["point_estimate"]["theta"].item()["y"], ring)
+            np.testing.assert_allclose(pc.viz["credible_interval"]["mu"].item()["y"], 0)
+
+    def test_plot_dist_circular_kde_bw(self, backend):
+        rng = np.random.default_rng(0)
+        # modes π apart, which Taylor's rule smooths into a flat density
+        theta = np.concatenate((rng.vonmises(0, 8, (4, 250)), rng.vonmises(np.pi, 8, (4, 250))), 1)
+        dt = from_dict({"posterior": {"theta": theta}})
+        pc = plot_dist(
+            dt,
+            backend=backend,
+            kind="kde",
+            circ_var_names="theta",
+            stats={"dist": {"bw": "taylor"}},
+        )
+        if backend == "none":
             dens = pc.viz["dist"]["theta"].item()["y"]
-            assert dens[0] == pytest.approx(dens[-1], rel=0.05)
+            assert dens.min() > 0.99 * dens.max()
+
+    def test_plot_dist_circular_hist(self, backend):
+        rng = np.random.default_rng(0)
+        # the same posterior centred at π and at 0
+        theta = rng.vonmises(np.pi, 4, size=(4, 500)) % (2 * np.pi)
+        psi = rng.uniform(-np.pi, np.pi, size=(4, 500))
+        dt = from_dict({"posterior": {"theta": theta, "phi": theta - np.pi, "psi": psi}})
+        pc = plot_dist(dt, backend=backend, kind="hist", circ_var_names=["theta", "phi", "psi"])
+        if backend == "none":
+            # outlines close: across the gap at the base circle, or joining the bins
+            for var_name in ("theta", "psi"):
+                dist = pc.viz["dist"][var_name].item()
+                assert dist["x"][-1] == pytest.approx(dist["x"][0] + 2 * np.pi)
+                assert dist["y"][-1] == dist["y"][0]
+                base = dist["y"].max() / 3
+                assert (dist["y"][0] == pytest.approx(base)) == (var_name == "theta")
+            dist = pc.viz["dist"]["theta"].item()
+            # the bins do not depend on where the posterior sits
+            phi = pc.viz["dist"]["phi"].item()
+            np.testing.assert_allclose(dist["y"], phi["y"])
+            np.testing.assert_allclose(np.mod(dist["x"] - phi["x"], 2 * np.pi), np.pi)
+            ring = 1.6 * dist["y"].max() / 1.5
+            np.testing.assert_allclose(pc.viz["credible_interval"]["theta"].item()["y"], ring)
+
+    def test_plot_dist_circular_dot(self, backend):
+        rng = np.random.default_rng(0)
+        theta = rng.vonmises(np.pi, 4, size=(4, 500)) % (2 * np.pi)
+        dt = from_dict({"posterior": {"theta": theta}})
+        pc = plot_dist(dt, backend=backend, kind="dot", circ_var_names="theta")
+        if backend == "none":
+            dots = pc.viz["dist"]["theta"].item()
+            assert dots["x"].min() < -3 and dots["x"].max() > 3
+            mean = np.angle(np.exp(1j * dots["x"]).mean())
+            assert np.cos(mean - circmean(theta)) > 0.999
+            assert dots["y"].min() > dots["y"].max() / 3
+
+    def test_plot_dist_circular_degrees(self, backend):
+        rng = np.random.default_rng(0)
+        dt = from_dict({"posterior": {"theta": rng.vonmises(np.pi / 2, 4, size=(4, 500))}})
+        with rc_context({"plot.angle_unit": "degrees"}):
+            pc = plot_dist(dt, backend=backend, circ_var_names="theta")
+        if backend == "none":
+            text = pc.viz["point_estimate_text"]["theta"].item()["string"]
+            assert text == "90.0 mean"
 
     def test_plot_dist_circular_unsupported(self, backend):
         rng = np.random.default_rng(0)
         dt = from_dict({"posterior": {"theta": rng.vonmises(0, 4, size=(4, 100))}})
         with pytest.raises(ValueError, match="kind='kde'"):
-            plot_dist(dt, backend=backend, kind="hist", circ_var_names="theta")
+            plot_dist(dt, backend=backend, kind="ecdf", circ_var_names="theta")
         with pytest.raises(KeyError, match="circ_var_names"):
             plot_dist(dt, backend=backend, circ_var_names="phi")
 

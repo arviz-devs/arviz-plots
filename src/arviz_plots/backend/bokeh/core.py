@@ -29,7 +29,12 @@ from bokeh.plotting import show as _show
 
 from arviz_plots.backend.alias_utils import create_aesthetic_handlers
 from arviz_plots.backend.none import get_default_aes as get_agnostic_default_aes
-from arviz_plots.backend.utils import color_limits
+from arviz_plots.backend.utils import (
+    color_limits,
+    interpolate_segments,
+    polar_to_cartesian,
+    step_vertices,
+)
 
 
 class UnsetDefault:
@@ -354,8 +359,11 @@ def create_plotting_grid(
     squeeze : bool, default True
         Remove dimensions of length 1 of the `plots` output.
     sharex, sharey : bool, default False
-    polar : bool, default False
-        Whether to create plots with polar coordinate axes.
+    polar : bool or array-like of bool, default False
+        Whether to create plots with polar coordinates, for all plots or per plot with shape
+        ``(rows, cols)``. Bokeh has no polar axes: on these plots ``x`` is the angle in radians
+        and ``y`` the radius, converted to cartesian coordinates when drawing, and
+        :func:`ylim` draws the circular frame.
     width_ratios, height_ratios : array-like, optional
         Ratios between widths/heights of columns/rows in the generated :term:`plot` grid.
     plot_hspace : float, optional
@@ -377,9 +385,7 @@ def create_plotting_grid(
 
     figures = np.empty((rows, cols), dtype=object)
 
-    if polar:
-        subplot_kws.setdefault("x_axis_type", None)
-        subplot_kws.setdefault("y_axis_type", None)
+    polar = np.broadcast_to(polar, (rows, cols))
 
     if plot_hspace is not None:
         subplot_kws.setdefault("min_border_left", plot_hspace)
@@ -432,6 +438,11 @@ def create_plotting_grid(
                 subplot_kws_i["width"] = plot_widths[col]
             if height_ratios is not None:
                 subplot_kws_i["height"] = plot_height[row]
+            if polar[row, col]:
+                subplot_kws_i.setdefault("x_axis_type", None)
+                subplot_kws_i.setdefault("y_axis_type", None)
+                subplot_kws_i.setdefault("match_aspect", True)
+                subplot_kws_i["tags"] = [*subplot_kws_i.get("tags", []), "polar"]
 
             if row * cols + (col + 1) > number:
                 figures[row, col] = None
@@ -467,6 +478,16 @@ def create_plotting_grid(
 
 
 # helper functions
+def _is_polar(target):
+    """Whether `target` was created as a polar plot by :func:`create_plotting_grid`."""
+    return "polar" in target.tags
+
+
+def _polar_line(x, y):
+    """Convert a line in (angle, radius) to cartesian coordinates, following arcs."""
+    return polar_to_cartesian(*interpolate_segments(x, y))
+
+
 def _filter_kwargs(kwargs, artist_kws):
     """Filter a dictionary to remove all keys whose values are ``unset``."""
     kwargs = {key: value for key, value in kwargs.items() if value is not unset}
@@ -507,6 +528,17 @@ def hist(
         if edgecolor is unset:
             edgecolor = color
 
+    if _is_polar(target):
+        kwargs = {"fill_color": facecolor, "line_color": edgecolor, "alpha": alpha}
+        return target.annular_wedge(
+            x=0,
+            y=0,
+            inner_radius=np.broadcast_to(bottom, np.shape(y)),
+            outer_radius=np.asarray(y) + bottom,
+            start_angle=l_e,
+            end_angle=r_e,
+            **_filter_kwargs(kwargs, artist_kws),
+        )
     kwargs = {"bottom": bottom, "fill_color": facecolor, "line_color": edgecolor, "alpha": alpha}
 
     return target.quad(
@@ -597,6 +629,8 @@ def hexbin(
 def line(x, y, target, *, color=unset, alpha=unset, width=unset, linestyle=unset, **artist_kws):
     """Interface to bokeh for a line plot."""
     kwargs = {"color": color, "alpha": alpha, "line_width": width, "line_dash": linestyle}
+    if _is_polar(target):
+        x, y = _polar_line(x, y)
     return target.line(np.atleast_1d(x), np.atleast_1d(y), **_filter_kwargs(kwargs, artist_kws))
 
 
@@ -653,6 +687,8 @@ def scatter(
         kwargs["marker"] = "dash"
         kwargs["angle"] = np.pi / 2
 
+    if _is_polar(target):
+        x, y = polar_to_cartesian(x, y)
     source = ColumnDataSource(data={"x": np.atleast_1d(x), "y": np.atleast_1d(y)})
     return target.scatter(x="x", y="y", source=source, **kwargs)
 
@@ -670,7 +706,15 @@ def step(
     step_mode=unset,
     **artist_kws,
 ):
-    """Interface to bokeh for a step line."""
+    """Interface to bokeh for a step line.
+
+    On polar plots the line always steps after each point, as for histograms.
+    """
+    if _is_polar(target):
+        x, y = step_vertices(x, y)
+        return line(
+            x, y, target, color=color, alpha=alpha, width=width, linestyle=linestyle, **artist_kws
+        )
     kwargs = {
         "color": color,
         "alpha": alpha,
@@ -703,6 +747,8 @@ def text(
         "text_align": horizontal_align,
         "text_baseline": vertical_align,
     }
+    if _is_polar(target):
+        x, y = polar_to_cartesian(x, y)
     return target.text(
         np.atleast_1d(x),
         np.atleast_1d(y),
@@ -721,6 +767,11 @@ def fill_between_y(x, y_bottom, y_top, target, **artist_kws):
     y_top = np.atleast_1d(y_top)
     if y_top.size == 1:
         y_top = y_top.item()
+    if _is_polar(target):
+        top_x, top_y = _polar_line(x, np.broadcast_to(y_top, x.shape))
+        bottom_x, bottom_y = _polar_line(x[::-1], np.broadcast_to(y_bottom, x.shape)[::-1])
+        artist_kws.setdefault("line_alpha", 0)
+        return target.patch(np.r_[top_x, bottom_x], np.r_[top_y, bottom_y], **artist_kws)
     return target.varea(x=x, y1=y_bottom, y2=y_top, **artist_kws)
 
 
@@ -824,7 +875,19 @@ def xlabel(string, target, *, size=unset, color=unset, **artist_kws):
 
 @expand_aesthetic_aliases
 def xticks(ticks, labels, target, *, rotation=unset, color=unset, size=unset, **artist_kws):
-    """Interface to bokeh for setting ticks and labels of the x axis."""
+    """Interface to bokeh for setting ticks and labels of the x axis.
+
+    On polar plots `ticks` are angles in radians, labelled around the circular frame.
+    """
+    if _is_polar(target):
+        target.tags = [tag for tag in target.tags if not isinstance(tag, dict)] + [
+            {"angles": np.asarray(ticks, dtype=float).tolist(), "labels": list(labels)}
+        ]
+        for renderer in target.select(name="polar_angle_labels"):
+            radius = np.hypot(renderer.data_source.data["x"][0], renderer.data_source.data["y"][0])
+            label_x, label_y = polar_to_cartesian(ticks, radius)
+            renderer.data_source.data = {"x": label_x, "y": label_y, "text": list(labels)}
+        return
     target.xaxis.ticker = ticks
     if labels is not None:
         target.xaxis.major_label_overrides = {
@@ -866,8 +929,47 @@ def xlim(lims, target, **artist_kws):
 
 
 def ylim(lims, target, **artist_kws):
-    """Interface to bokeh for setting limits for the y axis."""
+    """Interface to bokeh for setting limits for the y axis.
+
+    On polar plots `lims` are the radial limits, and the circular frame is drawn:
+    a circle at the outer radius and radial lines every 45 degrees, from the lower limit.
+    """
+    if _is_polar(target):
+        return _polar_frame(lims, target)
     target.y_range.update(start=lims[0], end=lims[1], **artist_kws)
+    return None
+
+
+def _polar_frame(lims, target, color="#cccccc"):
+    """Draw the frame of a polar plot with the given radial limits.
+
+    Angles are labelled in degrees, unless set with :func:`xticks`.
+    """
+    inner, radius = lims
+    theta = np.linspace(0, 2 * np.pi, 361)
+    target.line(*polar_to_cartesian(theta, radius), color=color, level="underlay")
+    angles = np.arange(0, 2 * np.pi, np.pi / 4)
+    start_x, start_y = polar_to_cartesian(angles, inner)
+    end_x, end_y = polar_to_cartesian(angles, radius)
+    target.segment(start_x, start_y, end_x, end_y, color=color, level="underlay")
+    labels = [f"{np.degrees(angle):.0f}°" for angle in angles]
+    # angle labels set by xticks
+    for tag in target.tags:
+        if isinstance(tag, dict):
+            angles, labels = tag["angles"], tag["labels"]
+    label_x, label_y = polar_to_cartesian(angles, 1.1 * radius)
+    target.text(
+        label_x,
+        label_y,
+        labels,
+        name="polar_angle_labels",
+        text_align="center",
+        text_baseline="middle",
+        text_font_size="10pt",
+        text_color="#666666",
+    )
+    target.x_range = Range1d(-1.2 * radius, 1.2 * radius)
+    target.y_range = Range1d(-1.2 * radius, 1.2 * radius)
 
 
 @expand_aesthetic_aliases
